@@ -1,0 +1,27 @@
+{
+  "source": "https://www.airpremia.com/a/ko/inflight/about-plane",
+  "collected_at": "2026-11-05",
+  "airline_code": "YP",
+  "airline_name": "에어프레미아",
+  "method": "항공기 소개 페이지의 좌석 수·간격 정보와 좌석 배치도 이미지(309_plane.png)를 보고 정리. 에어프레미아는 대한항공 같은 좌석 설명문이 없어서, 이미지에서 읽은 내용을 build_seats.py 가 읽는 문장 형식으로 옮겨 적었다.",
+  "image_base": "https://www.airpremia.com",
+  "layouts": [
+    {"variant": "b787/9-309", "aircraft": "B787-9", "title": "787-9 (309석)",
+     "source_url": "https://www.airpremia.com/a/ko/inflight/about-plane",
+     "images": ["/a/images/inflight/about-plane/309_plane.png"],
+     "sizes": {"V": "106cm (42 inch) Pitch / 50cm (20 inch) Width / Wide Premium 56 Seats",
+               "Y": "88cm (35 inch) Pitch / 45cm (18 inch) Width / Economy 253 Seats"},
+     "text": [
+       "좌석 수는 와이드 프리미엄 56석, 이코노미 253석입니다.",
+       "좌석 열은 1열부터 39열까지 있으며, 1열부터 8열까지는 프리미엄석, 10열부터 39열까지는 일반석(Y)입니다.",
+       "프리미엄석은 왼쪽부터 창문-AB-복도-DEF-복도-HJ-창문 배열입니다.",
+       "일반석은 왼쪽부터 창문-ABC-복도-DEF-복도-GHJ-창문 배열입니다.",
+       "일반석 엑스트라 레그룸은 26열 A/B/C/G/H/J 입니다.",
+       "화장실은 1열 HJ 앞에 1개, 25열 ABC 뒤에 1개, 25열 GHJ 뒤에 1개, 39열 ABC 뒤에 1개, 39열 GHJ 뒤에 1개가 있습니다.",
+       "갤리는 1열 DEF 앞, 8열 DEF 뒤, 10열 DEF 앞, 39열 DEF 뒤에 있습니다.",
+       "비상구는 1열 앞 좌/우, 8열 뒤 좌/우, 26열 앞 좌/우, 39열 뒤 좌/우에 있습니다.",
+       "유아용 요람은 1열 A/B/H/J 전방, 10열 A/B/C/D/E/F/G/H/J 전방, 26열 D/E/F 전방에서 이용 가능합니다.",
+       "장애인좌석은 12열 14열 D/E/F 좌석입니다."
+     ]}
+  ]
+}

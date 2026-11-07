@@ -1,0 +1,23 @@
+# 비밀 값 (DB 비밀번호, API 키) — 절대 올리지 않는다
+.env
+*.env
+!.env.example
+*api*.txt
+접속정보.txt
+client.cnf
+
+# 로컬 DB·캐시
+*.db
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 편집기·OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# 팀 공용 API 키 파일 (비공개 저장소에만 둔다)
+!backend/api.env
