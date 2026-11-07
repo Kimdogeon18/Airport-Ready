@@ -1,0 +1,106 @@
+{
+  "source": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+  "collected_at": "2026-11-05",
+  "airline_code": "TW",
+  "airline_name": "트리니티항공",
+  "method": "항공기 정보 페이지의 기종별 좌석 수·간격과 '좌석배치도 보기' 팝업(/app/layerComponents/aircraftInfo)의 배치도 이미지 8장을 보고 정리. 좌석은 이미지에서 색 있는 좌석 테두리를 자동으로 찾아 센 뒤, 열 번호·좌석 글자는 확대 화면으로 확인했다. 등급별 좌석 수는 공식 표기가 없어 이미지에서 센 값이고, 배치별 총 좌석 수는 공식 표기와 모두 일치한다. 이미지에 좌석 색 범례가 없어 빨간색은 레그룸이 넓은 좌석, 파란색은 앞쪽 선호 좌석으로 해석했다.",
+  "image_base": "",
+  "layouts": [
+    {"variant": "a330/900-336", "aircraft": "A330-900", "title": "A330-900 (336석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2026/1030/f325a893-36a4-4d01-8551-512e942cb8ed.png"],
+     "sizes": {"C": "112cm (44 inch) Pitch / Business 12 Seats", "Y": "76-81cm (30-32 inch) Pitch / 46cm (18 inch) Width / Economy 324 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 7열 33열 A/B/C/D/E/F/G/H, 13열 C/D/E/F, 14열 A/B/G/H, 일반석 전방 선호좌석은 8열 9열 10열 11열 A/B/C/D/E/F/G/H, 12열 A/B/G/H, 14열 C/D/E/F, 15열 16열 17열 18열 A/B/C/D/E/F/G/H 입니다.",
+       "화장실은 13열 AB 앞에 1개, 13열 GH 앞에 1개, 32열 AB 앞에 1개, 32열 GH 앞에 1개, 47열 GH 뒤에 1개, 49열 AB 뒤에 1개가 있습니다.",
+       "갤리는 11열 CDEF 뒤, 49열 CDEF 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 14열 앞 좌/우, 33열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "유아용 요람은 1열 H 전방, 7열 D/E 전방에서 이용 가능합니다.",
+       "장애인좌석은 14열 C, 15열 F, 16열 C, 17열 F 좌석입니다."
+     ]},
+    {"variant": "b777/300er-294", "aircraft": "B777-300ER", "title": "777-300ER (294석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2025/0219/a47bcaad-c1e7-4ebe-9427-bacb4159f909.png"],
+     "sizes": {"C": "190-205cm (75-81 inch) Pitch / Business 59 Seats", "V": "97cm (38 inch) Pitch / 50cm (19.5 inch) Width / Premium 34 Seats",
+               "Y": "81cm (32 inch) Pitch / 46cm (18 inch) Width / Economy 201 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 39열 A/C/D/E/F/G, 40열 C/H/J/K, 59열 A/B/C/H/J/K, 60열 D/E/F/G, 일반석 전방 선호좌석은 40열 A/B/D/E/F/G, 41열 A/B/C/D/E/F/G/H/J/K 입니다.",
+       "화장실은 12열 뒤에 2개, 30열 HK 앞에 1개, 46열 ABC 뒤에 1개, 72열 뒤에 2개가 있습니다.",
+       "갤리는 12열 뒤, 46열 DEFG 뒤, 72열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 15열 앞 좌/우, 30열 앞 좌/우, 39열 앞 좌/우, 59열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "유아용 요람은 39열 A/C 전방, 40열 H/J/K 전방, 60열 D/E/F/G 전방에서 이용 가능합니다.",
+       "장애인좌석은 40열 D, 41열 G, 42열 D, 43열 G 좌석입니다."
+     ]},
+    {"variant": "b777/300er-368", "aircraft": "B777-300ER", "title": "777-300ER (368석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2025/0513/d469c07e-ee15-4090-b5e0-bee1a2bc1650.png"],
+     "sizes": {"C": "190cm (75 inch) Pitch / Business 40 Seats", "V": "97cm (38 inch) Pitch / Premium 32 Seats",
+               "Y": "81cm (32 inch) Pitch / 46cm (18 inch) Width / Economy 296 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 39열 A/C/D/E/F/G/H/K, 40열 C, 59열 A/B/C/H/J/K, 60열 D/E/F/G, 일반석 전방 선호좌석은 40열 A/B/D/E/F/G/H/J/K, 41열 A/B/C/D/E/F/G/H/J/K, 42열 A/C/D/E/F/G 입니다.",
+       "화장실은 42열 HJK 뒤에 1개, 42열 DEFG 뒤에 2개, 72열 뒤에 2개가 있습니다.",
+       "갤리는 55열 DEFG 뒤, 72열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 15열 앞 좌/우, 30열 앞 좌/우, 39열 앞 좌/우, 59열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "유아용 요람은 39열 A/C/H/K 전방, 60열 D/E/F/G 전방에서 이용 가능합니다.",
+       "장애인좌석은 43열 D, 45열 G, 46열 D, 47열 G 좌석입니다."
+     ]},
+    {"variant": "a330/200-246", "aircraft": "A330-200", "title": "A330-200 (246석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2024/1220/338b47a2-6bf3-4ee3-a0e3-5a40ff861af0.png"],
+     "sizes": {"C": "188cm (74 inch) Pitch / 51cm (20 inch) Width / Business 18 Seats", "Y": "81-84cm (32-33 inch) Pitch / 46cm (18 inch) Width / Economy 228 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 7열 A/B/C/D/E/F/G/H, 24열 A/B/G/H, 25열 C/D/E/F, 일반석 전방 선호좌석은 8열 9열 10열 11열 12열 13열 A/B/C/D/E/F/G/H 입니다.",
+       "화장실은 24열 CDEF 앞에 1개, 36열 뒤에 2개가 있습니다.",
+       "갤리는 7열 앞, 36열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 7열 앞 좌/우, 24열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "유아용 요람은 7열 D/E 전방, 25열 D/E 전방에서 이용 가능합니다.",
+       "장애인좌석은 9열 F, 11열 F 좌석입니다."
+     ]},
+    {"variant": "a330/200-260", "aircraft": "A330-200", "title": "A330-200 (260석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2025/0721/89965e03-2a22-4f40-98c2-0168570a2475.png"],
+     "sizes": {"C": "191cm (75 inch) Pitch / 51cm (20 inch) Width / Business 18 Seats", "Y": "81cm (32 inch) Pitch / 43cm (17 inch) Width / Economy 242 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 31열 A/C/D/E/F/G/H/K, 49열 D/E/F/G, 일반석 전방 선호좌석은 32열 33열 34열 35열 36열 37열 38열 39열 A/C/D/E/F/G/H/K 입니다.",
+       "화장실은 48열 HK 뒤에 1개, 48열 AC 뒤에 1개, 62열 뒤에 2개가 있습니다.",
+       "갤리는 31열 앞, 62열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 31열 앞 좌/우, 49열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "유아용 요람은 31열 D/E/F/G 전방, 49열 D/E/F/G 전방에서 이용 가능합니다.",
+       "장애인좌석은 33열 G, 35열 G 좌석입니다."
+     ]},
+    {"variant": "a330/300-347", "aircraft": "A330-300", "title": "A330-300 (347석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2026/1030/2cde3079-71a0-45a6-93e8-7ae9b3d75d4e.png"],
+     "sizes": {"C": "150cm (59 inch) Pitch / 51cm (20 inch) Width / Business 12 Seats", "Y": "81cm (32 inch) Pitch / 46cm (18 inch) Width / Economy 335 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 7열 A/B/C/D/E/F/G/H, 14열 G/H, 15열 C/D/E/F/G/H, 33열 C/D/E/F, 34열 A/B/G/H, 일반석 전방 선호좌석은 8열 9열 10열 11열 12열 13열 16열 17열 18열 19열 20열 A/B/C/D/E/F/G/H 입니다.",
+       "화장실은 14열 AB 앞에 1개, 33열 AB 앞에 1개, 33열 GH 앞에 1개, 50열 뒤에 2개가 있습니다.",
+       "갤리는 14열 CDEF 앞, 50열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 15열 앞 좌/우, 34열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "유아용 요람은 15열 C/D/E/F 전방, 33열 C/D/E/F 전방에서 이용 가능합니다.",
+       "장애인좌석은 17열 F, 19열 F 좌석입니다."
+     ]},
+    {"variant": "b737/800-189", "aircraft": "B737-800", "title": "737-800 (189석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2024/0718/744d6472-caf7-47d6-bf93-892ae726fb7b.png"],
+     "sizes": {"Y": "73-76cm (29-30 inch) Pitch / 43-44cm (17-17.5 inch) Width / Economy 189 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 1열 A/B/C, 2열 D/E/F, 15열 16열 A/B/C/D/E/F, 일반석 전방 선호좌석은 2열 A/B/C, 3열 4열 5열 A/B/C/D/E/F 입니다.",
+       "화장실은 1열 ABC 앞에 1개, 32열 ABC 뒤에 1개, 32열 DEF 뒤에 1개가 있습니다.",
+       "갤리는 2열 DEF 앞, 32열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 15열 앞 좌/우, 16열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "장애인좌석은 2열 C, 4열 D 좌석입니다."
+     ]},
+    {"variant": "b737/8-189", "aircraft": "B737-8", "title": "737-8 (189석)",
+     "source_url": "https://www.trinityairways.com/app/serviceInfo/contents/1322",
+     "images": ["https://contents-image.trinityairways.com/contents/2024/0718/0ca3b536-2578-4a30-8025-0c413589b660.png"],
+     "sizes": {"Y": "74-76cm (29-30 inch) Pitch / 43-44cm (16.8-17.2 inch) Width / Economy 189 Seats"},
+     "text": [
+       "일반석 엑스트라 레그룸은 1열 A/B/C, 2열 D/E/F, 15열 16열 A/B/C/D/E/F, 일반석 전방 선호좌석은 2열 A/B/C, 3열 4열 5열 A/B/C/D/E/F 입니다.",
+       "화장실은 1열 ABC 앞에 1개, 32열 ABC 뒤에 1개, 32열 DEF 뒤에 1개가 있습니다.",
+       "갤리는 2열 DEF 앞, 32열 뒤에 있습니다.",
+       "비상구는 항공기 앞쪽 좌/우, 15열 앞 좌/우, 16열 앞 좌/우, 항공기 뒤쪽 좌/우에 있습니다.",
+       "장애인좌석은 2열 C, 4열 D 좌석입니다."
+     ]}
+  ]
+}
