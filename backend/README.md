@@ -70,7 +70,7 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 
 ## 외부 API (`app/external/`)
 
-키는 `.env` 의 `API_ENV_FILE` 이 가리키는 파일(없으면 `.env`)에 `DATA_GO_KR_KEY_IIAC`, `DATA_GO_KR_KEY_KAC`, `KAKAO_REST_API_KEY`, `KAKAO_JAVASCRIPT_KEY` 로 넣는다.
+키는 팀 공용 `backend/api.env`(저장소에 포함, 저장소 공개 금지)에서 자동으로 읽는다. 다른 파일을 쓰려면 `.env` 의 `API_ENV_FILE` 에 경로를 적는다. 항목: `DATA_GO_KR_KEY_IIAC`, `DATA_GO_KR_KEY_KAC`, `KAKAO_REST_API_KEY`, `KAKAO_JAVASCRIPT_KEY` 로 넣는다.
 `python scripts/check_apis.py` 로 전부 한 번에 확인한다(키는 출력하지 않음).
 
 | 모듈 · 함수 | 쓰는 기능 | 비고 |

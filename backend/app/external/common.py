@@ -7,8 +7,8 @@ from dotenv import load_dotenv
 
 BACKEND = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND / ".env")
-if os.getenv("API_ENV_FILE"):
-    load_dotenv(os.getenv("API_ENV_FILE"), override=False)
+# API 키: API_ENV_FILE 이 가리키는 파일 → 없으면 저장소에 있는 팀 공용 backend/api.env
+load_dotenv(os.getenv("API_ENV_FILE") or BACKEND / "api.env", override=False)
 
 TIMEOUT = 15
 
