@@ -26,7 +26,7 @@ const pages = {
   airport: { title: '공항 안내', Screen: AirportGuide },
   ...Object.fromEntries(airportSections.map(({ id, title, description }) => [
     'airport/' + id,
-    { title, description, Screen: AirportFacility, tab: 'airport' },
+    { title, description, Screen: AirportFacility, tab: 'airport', facility: id },
   ])),
   login: { title: '로그인', Screen: Login },
 }
@@ -39,6 +39,8 @@ function readPage() {
 
 export default function App() {
   const [page, setPage] = useState(readPage)
+  const [flightSearch, setFlightSearch] = useState(null)
+  const [selectedFlightIndex, setSelectedFlightIndex] = useState(null)
   const main = useRef(null)
   const previousPage = useRef(page)
 
@@ -63,6 +65,17 @@ export default function App() {
   const active = current?.tab ?? ({ result: 'flight', inbox: 'alerts' }[page] || page)
   const step = tools.findIndex(({ id }) => id === active)
   const Screen = current?.Screen ?? Home
+  const selectedFlight = flightSearch?.flights[selectedFlightIndex]
+
+  function saveFlightSearch(search) {
+    setFlightSearch(search)
+    setSelectedFlightIndex(search.flights.length === 1 ? 0 : null)
+  }
+
+  function selectFlight(index) {
+    setSelectedFlightIndex(index)
+    window.location.hash = 'departure'
+  }
 
   return (
     <>
@@ -96,10 +109,16 @@ export default function App() {
               step={step >= 0 ? step : undefined}
               description={current.description}
             >
-              <Screen />
+              {page === 'flight' ? (
+                <FlightSearch onResult={saveFlightSearch} />
+              ) : page === 'result' ? (
+                <FlightResult search={flightSearch} onSelect={selectFlight} />
+              ) : page === 'departure' || active === 'airport' ? (
+                <Screen flight={selectedFlight} search={flightSearch} facility={current.facility} />
+              ) : <Screen />}
               {step >= 0 && <TripStepLinks current={step} />}
             </TravelSection>
-          ) : <Screen />}
+          ) : <Home onResult={saveFlightSearch} />}
         </main>
       </div>
       <footer className="shell footer">

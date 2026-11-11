@@ -10,7 +10,7 @@
   background: #f2f7fc;
 }
 
-.airport-guide-trip h2 { margin-bottom: 4px; font-size: 17px; }
+.airport-guide-trip h2 { margin: 4px 0; font-size: 19px; }
 .airport-guide-trip .button { margin-left: auto; }
 
 .airport-guide-grid {
@@ -37,6 +37,194 @@
 .airport-guide-item svg { color: var(--accent); }
 .airport-guide-item h3 { margin-bottom: 5px; font-size: 16px; }
 .airport-guide-item p { font-size: 14px; }
+
+.airport-assignment {
+  margin-bottom: 8px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.airport-check-in-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f2f7fc;
+}
+
+.airport-check-in-location { margin-top: 4px; font-size: 19px; font-weight: 700; }
+.airport-check-in-summary h3 { margin: 0 0 6px; font-size: 14px; }
+
+.airport-counter-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.airport-counter-labels li {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  font-size: 21px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.airport-live-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.airport-update-notice { margin-top: 6px; color: #73500d; }
+
+.airport-floor-plan {
+  display: block;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.airport-floor-plan img {
+  display: block;
+  width: 100%;
+}
+
+.airport-indoor-map {
+  display: block;
+  width: 100%;
+  height: clamp(420px, 68vh, 740px);
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f2f7fc;
+}
+
+.airport-exchange {
+  margin-bottom: 16px;
+}
+
+.airport-exchange h3 { margin: 0 0 8px; font-size: 15px; }
+
+.airport-exchange ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.airport-exchange li {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.airport-map-field {
+  display: grid;
+  gap: 5px;
+  max-width: 380px;
+  font-weight: 650;
+}
+
+.airport-map-field :is(input, select) {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.airport-floor-buttons {
+  margin-bottom: 12px;
+}
+
+.airport-floor-diagram {
+  position: relative;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f2f7fc;
+}
+
+.airport-floor-diagram > img {
+  display: block;
+  width: 100%;
+}
+
+.airport-map-pin {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.airport-map-pin img {
+  display: block;
+  width: 100%;
+}
+
+.airport-map-pin:is(:focus-visible, [aria-pressed="true"]) {
+  z-index: 1;
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.airport-map-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.airport-map-results button {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: inherit;
+  background: white;
+  cursor: pointer;
+}
+
+.airport-map-results button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #eaf3ff;
+}
+
+.airport-security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.airport-security-grid li {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.airport-security-grid h3 { margin: 0 0 6px; font-size: 15px; }
 
 @media (max-width: 620px) {
   .airport-guide-grid { grid-template-columns: 1fr; }

@@ -86,6 +86,20 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 
 주의: 한국공항공사 API 는 `numOfRows` 100 초과 시 오류. 인천공항 운항현황은 필터 없이 부르면 약 11,000편(D-3~D+6)이라 `flight_id` 나 `airport_code` 로 줄여서 부른다. 개발계정은 API 마다 하루 호출 한도가 있다.
 
+### 항공편 조회 실행
+
+```powershell
+cd backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+별도 터미널에서 저장소의 `frontend` 폴더로 이동해 `npm.cmd run dev`를 실행한다.
+Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB 연결이 필요 없으며, 위의 공공데이터 API 키 설정을 사용한다.
+
+`GET /api/flights`는 `flight_number`와 한국 현지 출발일 `departure_date`(`YYYY-MM-DD`)를 받는다.
+결과는 `flights` 배열이며, 확인된 경우에만 터미널·체크인 카운터·탑승구를 포함한다. 데이터가 없으면 빈 배열을 반환하고, 제공처 장애로 조회할 수 없으면 HTTP 502를 반환한다.
+
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 
 `traits` 키: `cabin_class`(F 일등석·C 비즈니스·V 프리미엄·Y 일반석), `window`, `aisle`, `middle`, `zone`, `deck`(1·2층),

@@ -6,6 +6,7 @@
 .method-option { padding: 4px 0; }
 .flight-search-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 .flight-search-actions .field-help, .flight-search .upload > * { margin: 0; }
+.flight-error { margin-top: 12px; color: #a62c22; font-size: 14px; }
 @media (max-width: 480px) {
   .flight-fields { grid-template-columns: 1fr; }
 }

@@ -1,0 +1,10 @@
+.flight-result-list { display: grid; gap: 14px; }
+.flight-result { padding: 20px; border: 1px solid var(--line); border-radius: 10px; }
+.flight-result-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.flight-result-heading h2 { font-size: 19px; }
+.flight-result-heading span { color: var(--muted); font-size: 13px; }
+.flight-result-route { margin-top: 8px; font-size: 20px; font-weight: 650; }
+.flight-result-details { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 14px 0 0; }
+.flight-result-details dt { color: var(--muted); font-size: 13px; }
+.flight-result-details dd { margin: 2px 0 0; font-weight: 650; }
+.flight-result > .field-help { margin: 12px 0 0; }

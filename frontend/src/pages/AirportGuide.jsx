@@ -1,19 +1,15 @@
 import Icon from '../components/Icon.jsx'
 import Panel from '../components/Panel.jsx'
+import AirportTrip from './AirportTrip.jsx'
+import { airportAssignments } from './airportDirectory.js'
 import { airportSections } from './airportSections.js'
 import './AirportGuide.css'
 
-export default function AirportGuide() {
+export default function AirportGuide({ flight, search }) {
+  const assignments = airportAssignments(flight)
   return (
     <>
-      <div className="airport-guide-trip">
-        <span className="icon-wrap"><Icon name="plane" /></span>
-        <div>
-          <h2>출발 공항</h2>
-          <p className="muted">항공편을 등록하면 출발 공항과 터미널을 확인할 수 있어요.</p>
-        </div>
-        <a className="button secondary" href="#flight">항공편 등록하기</a>
-      </div>
+      <AirportTrip flight={flight} search={search} />
 
       <Panel title="공항에서 확인할 곳">
         <ul className="airport-guide-grid">
@@ -22,6 +18,7 @@ export default function AirportGuide() {
               <a className="airport-guide-item" href={'#airport/' + id}>
                 <div>
                   <h3>{title}</h3>
+                  {assignments[id] && <strong>{assignments[id]}</strong>}
                   <p className="muted">{description}</p>
                 </div>
                 <Icon name="arrow" size={18} />

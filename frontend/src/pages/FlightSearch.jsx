@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
 import './FlightSearch.css'
 
@@ -7,54 +7,114 @@ const methods = [
   { id: 'ticket', label: '전자 항공권으로 찾기' },
 ]
 
-export default function FlightSearch({ title = '조회 정보' }) {
+async function fetchFlights(number, date, signal) {
+  const query = new URLSearchParams({ flight_number: number, departure_date: date })
+  const response = await fetch('/api/flights?' + query, { signal })
+  if (!response.ok) return { status: response.status }
+  const data = await response.json()
+  if (!Array.isArray(data.flights)) throw new Error('Invalid flight response')
+  return { data }
+}
+
+export default function FlightSearch({ title = '조회 정보', onResult }) {
   const [method, setMethod] = useState('number')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const pending = useRef(null)
+
+  useEffect(() => () => pending.current?.abort(), [])
+
+  async function search(event) {
+    event.preventDefault()
+    if (pending.current || method !== 'number') return
+
+    const fields = new FormData(event.currentTarget)
+    const flightNumber = fields.get('flight_number').replace(/\s+/g, '').toUpperCase()
+    const parts = /^([A-Z0-9]{2})(\d{1,4})([A-Z]?)$/.exec(flightNumber)
+    if (!parts) {
+      setError('항공권에 적힌 항공편명을 확인해 주세요.')
+      return
+    }
+
+    const controller = new AbortController()
+    pending.current = controller
+    setLoading(true)
+    setError('')
+    const departureDate = fields.get('departure_date')
+    const [, airline, digits, suffix] = parts
+    const airportNumber = airline + String(Number(digits)).padStart(3, '0') + suffix
+
+    try {
+      let lookup = await fetchFlights(flightNumber, departureDate, controller.signal)
+      if (lookup.data?.flights.length === 0 && airportNumber !== flightNumber) {
+        lookup = await fetchFlights(airportNumber, departureDate, controller.signal)
+      }
+      if (!lookup.data) {
+        setError(lookup.status === 422
+          ? '항공편명과 출발일을 확인해 주세요.'
+          : '항공편 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
+        return
+      }
+      onResult({ ...lookup.data, flightNumber })
+      window.location.hash = 'result'
+    } catch (error) {
+      if (error.name !== 'AbortError') setError('항공편 조회 서버에 연결하지 못했어요.')
+    } finally {
+      pending.current = null
+      if (!controller.signal.aborted) setLoading(false)
+    }
+  }
 
   return (
     <div className="flight-search">
       <Panel title={title}>
-        <fieldset className="flight-method">
-          <legend>조회 방법</legend>
-          <div className="method-options">
-            {methods.map(({ id, label }) => (
-              <label className="option method-option" key={id}>
-                <input
-                  type="radio"
-                  name="flight-method"
-                  value={id}
-                  checked={method === id}
-                  onChange={() => setMethod(id)}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="flight-query">
-          <div hidden={method !== 'number'}>
-            <div className="flight-fields">
-              <label>
-                항공편명
-                <input aria-describedby="flight-number-help" autoCapitalize="characters" spellCheck={false} />
-              </label>
-              <label>출발일<input type="date" /></label>
+        <form onSubmit={search} aria-busy={loading}>
+          <fieldset className="flight-method" disabled={loading}>
+            <legend>조회 방법</legend>
+            <div className="method-options">
+              {methods.map(({ id, label }) => (
+                <label className="option method-option" key={id}>
+                  <input
+                    type="radio"
+                    name="flight-method"
+                    value={id}
+                    checked={method === id}
+                    onChange={() => setMethod(id)}
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
-            <p className="field-help" id="flight-number-help">편명은 예약 내역이나 항공권에서 확인할 수 있어요.</p>
-          </div>
-          <div hidden={method !== 'ticket'}>
-            <div className="upload">
-              <label>
-                항공권 파일 선택
-                <input type="file" accept="image/*,.pdf" aria-describedby="ticket-file-help" />
-              </label>
-              <p className="field-help" id="ticket-file-help">이미지 또는 PDF를 선택할 수 있어요. 파일은 전송되지 않아요.</p>
+          </fieldset>
+          <div className="flight-query">
+            <div hidden={method !== 'number'}>
+              <div className="flight-fields">
+                <label>
+                  항공편명
+                  <input name="flight_number" required={method === 'number'} maxLength={16} aria-describedby="flight-number-help" autoCapitalize="characters" spellCheck={false} />
+                </label>
+                <label>출발일<input name="departure_date" type="date" required={method === 'number'} /></label>
+              </div>
+              <p className="field-help" id="flight-number-help">예약 내역이나 항공권에 표시된 편명을 그대로 입력하세요.</p>
+            </div>
+            <div hidden={method !== 'ticket'}>
+              <div className="upload">
+                <label>
+                  항공권 파일 선택
+                  <input type="file" accept="image/*,.pdf" aria-describedby="ticket-file-help" />
+                </label>
+                <p className="field-help" id="ticket-file-help">이미지 또는 PDF를 선택할 수 있어요. 파일은 전송되지 않아요.</p>
+              </div>
+            </div>
+            <div className="flight-search-actions">
+              <button className="button" type="submit" disabled={loading || method === 'ticket'}>
+                {loading ? '조회 중…' : '항공편 조회'}
+              </button>
+              {method === 'ticket' && <p className="field-help">항공권 인식 준비 중</p>}
             </div>
           </div>
-          <div className="flight-search-actions">
-            <button className="button" type="button" disabled>항공편 조회</button>
-            <p className="field-help">조회 서비스 준비 중</p>
-          </div>
-        </div>
+          {error && <p className="flight-error" role="alert">{error}</p>}
+        </form>
       </Panel>
     </div>
   )

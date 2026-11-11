@@ -59,6 +59,7 @@
   border-bottom: 1px solid var(--line);
   text-align: center;
   font-weight: 650;
+  word-break: keep-all;
 }
 .registration-nav a[aria-current] {
   background: white;
@@ -105,6 +106,10 @@
   .registration-desk .flight-search-actions .field-help { font-size: 12px; }
 }
 
+@media (max-width: 920px) {
+  .registration-nav a { flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 13px; }
+}
+
 @media (max-width: 620px) {
-  .registration-nav a { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: 11px; }
+  .registration-nav a { padding-inline: 2px; font-size: 11px; }
 }
