@@ -1,0 +1,110 @@
+.registration-hero {
+  padding: clamp(20px, 4vw, 44px);
+  border: 1px solid #d6e6f5;
+  border-radius: 12px;
+  color: var(--ink);
+  background: #eaf4fd;
+}
+
+.registration-hero h1 {
+  margin-bottom: 24px;
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.18;
+  letter-spacing: -.025em;
+  text-align: center;
+}
+
+.registration-desk {
+  max-width: 1060px;
+  margin-inline: auto;
+  border: 1px solid #ccdff0;
+  border-radius: 10px;
+}
+.travel-content {
+  padding: clamp(18px, 3vw, 32px);
+  border-radius: 0 0 9px 9px;
+  background: white;
+}
+
+.travel-content .panel { padding: 0; border: 0; }
+.registration-desk.account-desk { max-width: 460px; }
+.account-desk .travel-content { border-radius: inherit; }
+.travel-step { margin-bottom: 9px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.travel-description { margin-bottom: 20px; color: var(--muted); line-height: 1.6; }
+.registration-hero .flight-fields { grid-template-columns: 1.2fr 1fr; }
+
+@media (min-width: 921px) {
+  .registration-desk .flight-search .panel input:not([type='radio'], [type='file']) { min-height: 54px; }
+}
+
+@media (max-width: 620px) {
+  .registration-hero .flight-fields { grid-template-columns: 1fr; }
+}
+
+.registration-desk .flight-search { max-width: none; }
+.registration-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: #f2f7fc;
+  border-radius: 9px 9px 0 0;
+}
+.registration-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px;
+  color: #194b7d;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  font-weight: 650;
+}
+.registration-nav a[aria-current] {
+  background: white;
+  border-bottom-color: white;
+  box-shadow: inset 0 3px var(--accent);
+  border-radius: 9px 9px 0 0;
+  color: var(--ink);
+}
+.registration-nav a:not([aria-current]):hover { background: #f3f9ff; }
+.registration-nav a:focus-visible { outline-offset: -4px; }
+
+@media (min-width: 921px) {
+  .registration-hero {
+    padding: 36px 32px 44px;
+    border: 0;
+    border-radius: 0;
+    background:
+      linear-gradient(137deg, transparent 45%, #ffffff70 62%, transparent 77%),
+      linear-gradient(110deg, #afd9f4, #e3f2fb 56%, #b5ddf8);
+  }
+
+  .registration-hero h1 { margin-bottom: 20px; font-size: 30px; }
+  .registration-desk { max-width: var(--travel-width); border-radius: 16px; }
+  .registration-nav { border-radius: 15px 15px 0 0; background: #e6f3fbd9; }
+  .registration-nav a { min-height: 56px; }
+  .registration-nav a[aria-current] { border-radius: 15px 15px 0 0; box-shadow: none; }
+  .travel-content { padding: 24px 28px; border-radius: 0 0 15px 15px; }
+
+  .registration-desk .flight-query {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 24px;
+  }
+
+  .registration-desk .flight-search-actions {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    margin-top: 24px;
+  }
+
+  .registration-desk .flight-search-actions .button { min-width: 140px; min-height: 54px; border-radius: 28px; }
+  .registration-desk .flight-search-actions .field-help { font-size: 12px; }
+}
+
+@media (max-width: 620px) {
+  .registration-nav a { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: 11px; }
+}

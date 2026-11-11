@@ -1,0 +1,44 @@
+.airport-guide-trip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f2f7fc;
+}
+
+.airport-guide-trip h2 { margin-bottom: 4px; font-size: 17px; }
+.airport-guide-trip .button { margin-left: auto; }
+
+.airport-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.airport-guide-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.airport-guide-item:hover { border-color: var(--accent); background: #f2f7fc; }
+.airport-guide-item svg { color: var(--accent); }
+.airport-guide-item h3 { margin-bottom: 5px; font-size: 16px; }
+.airport-guide-item p { font-size: 14px; }
+
+@media (max-width: 620px) {
+  .airport-guide-grid { grid-template-columns: 1fr; }
+  .airport-guide-trip .button { margin-left: 0; }
+}

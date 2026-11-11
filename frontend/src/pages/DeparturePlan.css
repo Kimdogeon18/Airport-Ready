@@ -1,0 +1,72 @@
+.departure-plan {
+  display: grid;
+  gap: 18px;
+}
+
+.departure-airport {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #e7f2fc;
+}
+
+.departure-airport p {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.departure-airport h2 {
+  margin-top: 3px;
+  font-size: clamp(16px, 2.2vw, 21px);
+}
+
+.departure-register { margin-left: auto; }
+
+.departure-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.departure-options {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+
+.departure-options summary {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  padding-block: 4px;
+}
+
+.departure-options-content {
+  display: grid;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.departure-options-content > label {
+  max-width: 180px;
+}
+
+.airport-tasks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.departure-note { margin: 12px 0 0; }
+
+@media (max-width: 760px) {
+  .departure-airport { flex-wrap: wrap; padding: 14px; gap: 10px; }
+  .departure-register { margin-left: 0; }
+}
+
+@media (max-width: 400px) {
+  .departure-fields { grid-template-columns: 1fr; gap: 0; }
+}

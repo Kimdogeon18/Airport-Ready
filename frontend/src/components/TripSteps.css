@@ -1,0 +1,2 @@
+.trip-step-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.trip-step-next { margin-left: auto; }

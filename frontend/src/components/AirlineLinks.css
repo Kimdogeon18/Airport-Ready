@@ -1,0 +1,75 @@
+.airline-links {
+  width: min(1180px, calc(100% - 56px));
+  margin: 34px auto 0;
+}
+
+.airline-links h2 {
+  margin-bottom: 15px;
+  font-size: 23px;
+  letter-spacing: -.035em;
+}
+
+.airline-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.airline-card {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 3px 10px #152c500d;
+}
+
+.airline-card:hover { border-color: #8eb7dd; }
+.airline-card:hover strong { text-decoration: underline; }
+
+.airline-card-logo {
+  display: grid;
+  place-items: center;
+  min-height: 136px;
+  padding: 22px;
+  border-bottom: 1px solid var(--line);
+  background: #f7fbff;
+}
+
+.airline-card-logo img {
+  display: block;
+  width: min(100%, 230px);
+  height: 68px;
+  object-fit: contain;
+}
+
+.airline-card-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+}
+
+.airline-card-caption > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+@media (max-width: 680px) {
+  .airline-links { width: 100%; }
+  .airline-grid { grid-template-columns: 1fr; gap: 12px; }
+}
+
+@media (min-width: 921px) {
+  .airline-links { width: min(var(--travel-width), calc(100% - 64px)); margin-top: 26px; }
+  .airline-card-logo { min-height: 112px; padding-block: 18px; }
+  .airline-card-caption { padding-block: 12px; }
+}
