@@ -6,6 +6,32 @@ const STALE_AFTER = 5 * REFRESH_INTERVAL
 const koreaTime = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
+const stageTitles = {
+  'check-in': '체크인 → 신분확인',
+  security: '신분확인 → 보안검색',
+  boarding: '보안검색 → 탑승',
+}
+
+function DomesticStages({ result }) {
+  const stages = result.stages ?? [{ id: 'security', level: result.level }]
+  return (
+    <>
+      <p className="muted">국내선 탑승수속 구간별 현황</p>
+      <ul className="airport-security-grid">
+        {stages.map(({ id, level, duration_seconds: seconds }) => (
+          <li key={id} className={id === 'security' ? 'airport-security-main-stage' : undefined}>
+            <h3>{stageTitles[id]}</h3>
+            <p>{seconds ? <><strong>약 {Math.round(seconds / 60) || 1}분</strong> 평균 소요</> : '평균 소요시간 미집계'}</p>
+            <p>{level ? `혼잡도 ${level}단계` : '혼잡 단계 미집계'}</p>
+          </li>
+        ))}
+      </ul>
+      {result.duration_observed_at && result.level_observed_at && result.duration_observed_at !== result.level_observed_at && (
+        <p className="muted">혼잡도 {result.level_observed_at} · 평균 소요시간 {result.duration_observed_at} 기준</p>
+      )}
+    </>
+  )
+}
 
 function Checkpoints({ checkpoints }) {
   return (
@@ -114,14 +140,12 @@ export default function AirportSecurity({ flight, airport }) {
       </div>
       <div aria-busy={refreshing}>
         {!result && !failed && <p className="muted">공항 혼잡도를 불러오는 중이에요.</p>}
-        {result?.status === 'unavailable' && <p className="muted">현재 집계된 혼잡도 정보가 없어요.</p>}
-        {result?.source === 'incheon' && <Checkpoints checkpoints={result.checkpoints} />}
-        {result?.source === 'kac' && (
-          <>
-            <p className="muted">국내선 신분확인 → 보안검색</p>
-            <p className="airport-assignment">혼잡도 {result.level}단계</p>
-          </>
+        {result?.status === 'unavailable' && (
+          <p className="muted">{code === 'ICN' ? '현재 집계된 혼잡도 정보가 없어요.'
+            : `공항에서 현재 집계한 국내선 혼잡도와 소요시간이 없어요.${observation ? ` (${observation} 응답 기준)` : ''}`}</p>
         )}
+        {result?.source === 'incheon' && <Checkpoints checkpoints={result.checkpoints} />}
+        {hasData && result.source === 'kac' && <DomesticStages result={result} />}
         {hasData && <p className="muted">{code === 'ICN' ? '인천국제공항공사' : '한국공항공사'} 제공 · 공항 집계 시점의 현황</p>}
       </div>
     </Panel>

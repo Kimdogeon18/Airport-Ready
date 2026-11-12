@@ -102,6 +102,28 @@
   width: 100%;
 }
 
+.airport-floor-plan-image {
+  position: relative;
+  display: block;
+}
+
+.airport-counter-zone {
+  position: absolute;
+  display: grid;
+  width: 3%;
+  aspect-ratio: 1;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 1px solid white;
+  border-radius: 50%;
+  background: #1253a6;
+  box-shadow: 0 0 0 3px #1253a638;
+  color: white;
+  font-size: clamp(7px, 1.25vw, 17px);
+  font-weight: 800;
+  line-height: 1;
+}
+
 .airport-indoor-map {
   display: block;
   width: 100%;
@@ -110,6 +132,15 @@
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #f2f7fc;
+}
+
+.airport-map-fallback {
+  margin-top: 12px;
+}
+
+.airport-map-fallback summary {
+  margin-bottom: 8px;
+  cursor: pointer;
 }
 
 .airport-exchange {
@@ -179,6 +210,75 @@
   width: 100%;
 }
 
+.airport-counter-caption {
+  font-weight: 700;
+}
+
+.airport-counter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.airport-map-viewport.is-zoomed {
+  overflow: auto;
+  max-height: 65vh;
+}
+
+.airport-map-viewport.is-zoomed :is(.airport-floor-diagram, .airport-floor-plan) {
+  width: 200%;
+}
+
+.airport-security-map-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.airport-map-counter {
+  transform: translateX(-50%);
+}
+
+.airport-numbered-gate {
+  transform: translate(-50%, -50%);
+}
+
+.airport-map-counter-dot {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 4px #172b4d66;
+  color: white;
+  font-weight: 800;
+}
+
+.airport-map-counter-name {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  transform: translateY(-50%);
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: white;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.airport-map-counter-name.is-left {
+  right: calc(100% + 4px);
+  left: auto;
+}
+
 .airport-map-pin:is(:focus-visible, [aria-pressed="true"]) {
   z-index: 1;
   border-radius: 4px;
@@ -225,6 +325,11 @@
 }
 
 .airport-security-grid h3 { margin: 0 0 6px; font-size: 15px; }
+
+.airport-security-grid .airport-security-main-stage {
+  border-color: var(--accent);
+  background: #f2f7fc;
+}
 
 @media (max-width: 620px) {
   .airport-guide-grid { grid-template-columns: 1fr; }

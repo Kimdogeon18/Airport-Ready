@@ -1,21 +1,35 @@
 const incheonSite = 'https://www.airport.kr'
 const incheonPage = (id) => `${incheonSite}/ap_ko/${id}/subview.do`
 const incheonMapIds = { T1: 'P01', T2: 'P03', 탑승동: 'P02' }
+const incheonIndoorMap = (id) => `${incheonSite}/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=${id || 'P01'}#/search`
+export const incheonLocationMap = (id) => `${incheonSite}/geomap/ap_ko/view.do?type=1&alertType=0&poiId=${id}`
 const incheonTerminals = {
   T1: { name: '제1여객터미널', security: incheonPage(6650), floorPlan: 't1' },
   T2: { name: '제2여객터미널', security: incheonPage(6652), floorPlan: 't2' },
 }
 
-// 인천공항 공식 편의·공공시설 안내 중 보안검색 전 이용 가능한 환전소.
-const incheonExchange = {
+function incheonBoardingArea(gate) {
+  const match = /^(\d+)[A-Z]?$/i.exec(String(gate ?? '').trim())
+  if (!match) return undefined
+  const number = Number(match[1])
+  if (number >= 1 && number <= 50) return 'T1'
+  if (number >= 101 && number <= 132) return '탑승동'
+  if (number >= 208 && number <= 290) return 'T2'
+}
+
+// 위치 ID는 인천공항 공식 편의·공공시설 안내의 지도 링크를 따른다.
+const incheonPlaces = {
   T1: [
-    { name: '우리은행 환전소', location: '3층 일반구역 · 4번 출국장 근처' },
-    { name: '하나은행 환전소', location: '3층 일반구역 · 2번 출국장 근처' },
+    { id: 923, name: '우리은행 환전소', location: '3층 일반구역 · 4번 출국장 근처' },
+    { id: 916, name: '하나은행 환전소', location: '3층 일반구역 · 2번 출국장 근처' },
+    { id: 80, name: '스타약국', location: '3층 일반구역 · G 체크인 카운터 근처' },
   ],
   T2: [
-    { name: '우리은행 환전소', location: '3층 일반구역 · B 체크인 카운터 근처' },
-    { name: '국민은행 환전소', location: '3층 일반구역 · L 체크인 카운터 근처' },
+    { id: 44, name: '우리은행 환전소', location: '3층 일반구역 · B 체크인 카운터 근처' },
+    { id: 903, name: '국민은행 환전소', location: '3층 일반구역 · L 체크인 카운터 근처' },
+    { id: 658, name: '프라임약국', location: '탑승구역 · 251번 탑승구 맞은편' },
   ],
+  탑승동: [{ id: 3254, name: '성약국', location: '3층 중앙부' }],
 }
 
 function kacAirport(name, site, menuId, airportId) {
@@ -47,13 +61,16 @@ export function airportGuideFor(flight) {
   const terminal = flight.terminal === '탑승동' ? 'T1' : flight.terminal
   const terminalGuide = incheonTerminals[terminal]
   const mapId = incheonMapIds[flight.terminal]
+  const boardingArea = incheonBoardingArea(flight.gate)
   return {
     name: '인천국제공항',
     location: terminalGuide?.name || flight.terminal,
     terminal: terminalGuide ? terminal : undefined,
     map: terminalGuide?.security || incheonPage(886),
-    indoorMap: `${incheonSite}/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=${mapId || 'P01'}#/search`,
-    exchangeOffices: incheonExchange[flight.terminal],
+    indoorMap: incheonIndoorMap(mapId),
+    boardingMap: incheonIndoorMap(incheonMapIds[boardingArea] || mapId),
+    boardingLocation: incheonTerminals[boardingArea]?.name || boardingArea,
+    places: incheonPlaces[flight.terminal],
     floorPlan: terminalGuide && `${incheonSite}/sites/fnctView/images/func/img_bg_traffic_${terminalGuide.floorPlan}.jpg`,
     security: terminalGuide?.security,
     facilities: incheonPage(1008),
