@@ -27,10 +27,12 @@ def main():
         airlines.append({"code": src["airline_code"], "name": src["airline_name"],
                          "source": src["source"], "collected_at": src["collected_at"]})
         for l in src["layouts"]:
-            # [구역, 특성 비트, 제한 비트, 화장실 점수, 출입문 점수, 화장실까지 열 수, 출입문까지 열 수]
+            # [구역, 특성 비트, 제한 비트, 화장실 점수, 출입문 점수, 화장실까지 열 수, 출입문까지 열 수,
+            #  엔진 조용함 점수, 엔진과의 거리(열, 음수=엔진 앞)]
             seats = {s["seat_number"]: [ZONES[s["zone"]], flags(s["traits"], TRAITS), flags(s["restrictions"], RESTRICTIONS),
                                         s["traits"].get("lavatory_score"), s["traits"].get("exit_door_score"),
-                                        s["traits"].get("lavatory_rows"), s["traits"].get("exit_door_rows")]
+                                        s["traits"].get("lavatory_rows"), s["traits"].get("exit_door_rows"),
+                                        s["traits"].get("engine_quiet_score"), s["traits"].get("engine_rows")]
                      for s in l["seats"]}
             sl = l["seat_layout"]
             deck_of_row = {int("".join(c for c in s["seat_number"] if c.isdigit())): s["traits"].get("deck", 1) for s in l["seats"]}

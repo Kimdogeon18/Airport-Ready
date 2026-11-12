@@ -50,11 +50,11 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 
 | 기능 | 테이블 | 주로 쓰는 사람 |
 |---|---|---|
-| 로그인 | `users`, `user_sessions` | 이윤성 |
+| 로그인 | `users`, `user_sessions`, `kakao_tokens` | 이윤성 |
 | 항공편 | `trips` | 김도건 |
 | 좌석 추천 | `seat_layouts`, `seats`, `seat_preferences`, `seat_recommendations` | 김승환 |
 | 출발시간 계산 | `travel_plans` | 김승환 |
-| 알림 | `notification_settings`, `notification_deliveries` | 김도건 |
+| 알림 | `notification_settings`, `notification_deliveries` | 이윤성 |
 | 공항 안내 | `airports`, `airport_facilities`, `airport_rules` | 김도건 |
 
 ## 규칙
@@ -86,6 +86,45 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 
 주의: 한국공항공사 API 는 `numOfRows` 100 초과 시 오류. 인천공항 운항현황은 필터 없이 부르면 약 11,000편(D-3~D+6)이라 `flight_id` 나 `airport_code` 로 줄여서 부른다. 개발계정은 API 마다 하루 호출 한도가 있다.
 
+## 로그인 (`app/auth/`) — 구글 · 카카오
+
+| 로그인 방식 | 흐름 | 알림 받는 곳 |
+|---|---|---|
+| 구글 | Google Identity Services ID 토큰 → `POST /api/auth/google` 에서 확인 → `users.google_sub` | Gmail (구글이 확인한 이메일) |
+| 카카오 | `GET /api/auth/kakao/login` → 카카오 로그인 → `/api/auth/kakao/callback` → `users.kakao_id`, 토큰은 `kakao_tokens` | 카카오톡 '나에게 보내기' (로그인 때 `talk_message` 동의) |
+
+로그인 상태는 HttpOnly 쿠키 `ar_session`(14일), DB 에는 세션 해시만(`user_sessions`). `users.auth_provider` 로 로그인 방식과 알림 수단을 정한다.
+
+| API | 하는 일 |
+|---|---|
+| `POST /api/auth/google` `{"credential": "..."}` | 구글 로그인 |
+| `GET /api/auth/kakao/login?next=/경로` | 카카오 로그인 시작 (끝나면 `FRONTEND_URL`+경로로 돌아감) |
+| `GET /api/auth/me` | 로그인한 사용자 (`auth_provider`, `notify_channel` 포함, 안 했으면 401) |
+| `POST /api/auth/logout` | 로그아웃 |
+| `GET /api/auth/config` | 화면용 구글 클라이언트 ID, 카카오 로그인 가능 여부 |
+
+- 통합 main.py: `app.include_router(auth_router)` (`from app.auth import router as auth_router`)
+- 다른 기능 API: `user: User = Depends(current_user)` (로그인 필수) / `Depends(optional_user)` (선택)
+- 설정(`backend/api.env`): `GOOGLE_CLIENT_ID`, `KAKAO_REST_API_KEY`, `KAKAO_REDIRECT_URI`, (선택) `KAKAO_CLIENT_SECRET`, `FRONTEND_URL`
+- 카카오 개발자 콘솔: 카카오 로그인 ON · Redirect URI 등록 · 동의항목 '닉네임', '카카오톡 메시지 전송' · 플랫폼 > Web 에 화면 도메인 등록
+- 같은 사람이 구글·카카오로 각각 로그인하면 계정이 2개가 된다(이메일로 자동 병합하지 않음)
+
+## 출발·체크인 알림 (`app/notify/`)
+
+| API | 하는 일 |
+|---|---|
+| `POST /api/notifications` `{trip_id, notification_type, lead_minutes?, scheduled_at?, receive_consent: true}` | 알림 신청 |
+| `GET /api/notifications?trip_id=` · `PATCH /{id}` · `DELETE /{id}` | 조회 · 변경 · 해제 |
+| `POST /api/notifications/test` | 지금 나에게 테스트 알림 (Gmail 또는 카카오톡) |
+
+- 종류: `checkin`(온라인 체크인 시작, KE 48시간·YP/TW 24시간 전 — `messages.CHECKIN_OPEN_HOURS`), `departure`(`travel_plans.recommended_leave_at`), `seat_reminder`(출발 24시간 전), `flight_change`(항공편 조회 기능이 변경을 발견하면 `dispatcher.notify_flight_change(db, trip, {"게이트": "23 → 41"})` 호출)
+- 알림 시각 = 기준 시각 − `lead_minutes`. 이미 지난 시각은 신청 거절. 남의 여행은 404.
+- 발송: `python scripts/send_due_notifications.py` (한 번, 크론용) / `--loop` (1분마다). 같은 알림은 한 번만(`notification_deliveries` 유일 키), 예정보다 2시간 넘게 늦으면 보내지 않고 만료. 결과는 sent·failed·unknown 으로 저장.
+- Gmail 보내는 계정: 각자 `backend/.env` 에 `MAIL_USERNAME`, `MAIL_PASSWORD`(앱 비밀번호) — 저장소에 올리지 않는다.
+- 배포(Render) 주의: 무료 웹 서버는 잠들므로 알림은 Render Cron Job(또는 외부 크론)으로 `send_due_notifications.py` 를 1~5분마다 돌린다.
+- 한 번에 확인: `python scripts/run_auth_demo.py` → http://localhost:8000/auth-demo (구글·카카오 로그인, 테스트 알림 버튼)
+- 테스트: `python -m pytest tests -q` (23개, 외부 서버 없이)
+
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 
 `traits` 키: `cabin_class`(F 일등석·C 비즈니스·V 프리미엄·Y 일반석), `window`, `aisle`, `middle`, `zone`, `deck`(1·2층),
@@ -95,6 +134,8 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 - **점수는 일반석(Y)·프리미엄석(V)만** 매긴다. 주 고객이 이코노미급이고, 비즈니스·일등석(C·F)은 빠른 하차·화장실·공간이 이미 보장되므로 `*_rows`·`*_score` 가 NULL 이다. 에어프레미아 와이드 프리미엄도 V 로 이코노미처럼 다룬다.
 - `lavatory_rows`: 가장 가까운 화장실까지의 거리(같은 층, **이코노미급 열만 센 열 수**). 광동체는 이코노미와 비즈니스 구역 사이가 막혀 있어 **이코노미 쪽 화장실만** 센다(비즈니스·일등석 구역 앞이나 안의 화장실 제외, 두 구역 경계의 화장실은 포함). **대한항공 협동체(B737·A220·A321)만** 비즈니스 앞 화장실도 이코노미 첫 열 바로 앞으로 본다(예: A321neo 28열 → 0.5열, 100점).
 - `lavatory_may_be_premium`: 위 대한항공 협동체에서 가장 가까운 화장실이 비즈니스 구역 앞에 있으면 true. 화면에 "비즈니스 전용일 수 있음" 안내를 띄운다.
+- `engine_quiet_score`: 엔진 소음 조용함 점수 0~100 (일반석·프리미엄석만). 엔진보다 8열 이상 앞 100점, 엔진 옆 15점, 엔진 뒤쪽 35~50점. 2층(747·A380 윗층)은 90점.
+- `engine_rows`: 엔진(날개) 위치와의 거리(열, 음수 = 엔진보다 앞). 엔진 위치는 기종별로 문·날개 위 비상구 위치로 근사(±2열 오차 가능). 배치별 위치는 `seat_layouts` 데이터의 `engine_position`.
 - `exit_door_rows`: **하차용 문** 하나까지의 거리(같은 층, 이코노미급 열만 센 열 수). 협동체(B737·A220·A321)는 앞문(L1) 하나로 내린다. 광동체는 그 등급 구역 바로 앞의 문을 쓰되, 그 문 뒤에 아직 비즈니스·일등석 열이 있으면(문이 상위 클래스 구역 안) 이코노미 구역 안의 첫 문을 쓴다(예: 대한항공 777-300 은 L1·L2가 비즈니스 구역이라 L3, 37·38열 사이). 맨 뒷문은 쓰지 않아 뒤쪽 열은 0점이다. 에어프레미아는 프리미엄석이 L1, 일반석이 L2다.
 - `*_score`: 근접 점수 0~100. 바로 옆 열(0.5열)이 100점, 한 열 멀어질 때마다 20점씩 깎여 5.5열 이상이면 0점
 - 출입문 점수는 빠른 하차용이다. B737·A220·A321neo의 날개 위 비상구(`overwing_exit`)는 표시만 한다.

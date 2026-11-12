@@ -1,4 +1,4 @@
-﻿CREATE TABLE alembic_version (
+CREATE TABLE alembic_version (
     version_num VARCHAR(32) NOT NULL, 
     CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
 );
@@ -193,4 +193,31 @@ ALTER TABLE seat_layouts ADD COLUMN facilities JSON COMMENT '화장실·갤리·
 ALTER TABLE seat_layouts ADD COLUMN data_sources JSON COMMENT '좌석 특성 항목별 출처';
 
 UPDATE alembic_version SET version_num='53bba0e43de9' WHERE alembic_version.version_num = '841c88cd60d9';
+
+-- Running upgrade 53bba0e43de9 -> a50b0cbb7566
+
+CREATE TABLE kakao_tokens (
+    user_id BIGINT NOT NULL, 
+    access_token TEXT NOT NULL, 
+    refresh_token TEXT, 
+    access_expires_at DATETIME NOT NULL COMMENT '액세스 토큰 만료 (UTC, 보통 6시간)', 
+    refresh_expires_at DATETIME COMMENT '리프레시 토큰 만료 (UTC, 보통 2달)', 
+    scopes VARCHAR(255) COMMENT '동의한 항목 (talk_message 가 있어야 카톡 알림 가능)', 
+    PRIMARY KEY (user_id), 
+    FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
+)ENGINE=InnoDB CHARSET=utf8mb4;
+
+ALTER TABLE seats MODIFY traits JSON NOT NULL COMMENT '창가·통로·레그룸·비상구 열·요람, 화장실/출입문까지 거리(열)와 근접 점수(0~100)';
+
+ALTER TABLE users ADD COLUMN auth_provider VARCHAR(10) NOT NULL COMMENT '로그인 방식 google·kakao. 알림 전달 방식(Gmail·카카오톡)도 이걸로 정한다' DEFAULT 'google';
+
+ALTER TABLE users ADD COLUMN kakao_id VARCHAR(32) COMMENT '카카오 회원번호 (카카오 로그인)';
+
+ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL COMMENT '검증된 구글 계정의 고유 sub (구글 로그인)';
+
+ALTER TABLE users MODIFY email VARCHAR(254) NULL COMMENT '구글이 확인한 이메일. 표시·메일 알림용, 식별키로 쓰지 않음';
+
+ALTER TABLE users ADD CONSTRAINT uq_users_kakao_id UNIQUE (kakao_id);
+
+UPDATE alembic_version SET version_num='a50b0cbb7566' WHERE alembic_version.version_num = '53bba0e43de9';
 
