@@ -17,7 +17,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
-from scripts.seed import AIRPORTS, DATA_DIR, SEAT_SOURCES  # noqa: E402
+from scripts.seed import AIRPORTS, DATA_DIR, SEAT_SOURCES, map_fields  # noqa: E402
 
 OUT = BACKEND / "airport_ready_mysql.sql"
 DB_NAME = "airport_ready"
@@ -61,10 +61,14 @@ def main():
             layout_id += 1
             info = item["seat_layout"]
             out.append(f"-- {info['airline_code']} {info['aircraft_type']} {info['layout_version']} ({len(item['seats'])}석)")
+            m = map_fields(item)
+            eng = "NULL" if m["engine_position"] is None else repr(float(m["engine_position"]))
             out.append(
-                "INSERT INTO seat_layouts (layout_id, airline_code, aircraft_type, layout_version, source_reference, facilities, data_sources) "
+                "INSERT INTO seat_layouts (layout_id, airline_code, aircraft_type, layout_version, source_reference, facilities, "
+                "data_sources, display_name, cabin_rows, engine_position) "
                 f"VALUES ({layout_id}, {q(info['airline_code'])}, {q(info['aircraft_type'])}, {q(info['layout_version'])}, "
-                f"{q(info['source_reference'])}, {q(item.get('facilities'))}, {q(item.get('sources'))});")
+                f"{q(info['source_reference'])}, {q(item.get('facilities'))}, {q(item.get('sources'))}, "
+                f"{q(m['display_name'])}, {q(m['cabin_rows'])}, {eng});")
             values = [f"({layout_id}, {q(s['seat_number'])}, {q(s['zone'])}, {q(s['traits'])}, {q(s['restrictions'])})"
                       for s in item["seats"]]
             for i in range(0, len(values), 200):

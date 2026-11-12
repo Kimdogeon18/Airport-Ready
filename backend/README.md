@@ -125,6 +125,12 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 - 한 번에 확인: `python scripts/run_auth_demo.py` → http://localhost:8000/auth-demo (구글·카카오 로그인, 테스트 알림 버튼)
 - 테스트: `python -m pytest tests -q` (23개, 외부 서버 없이)
 
+## 좌석맵 API (`app/seatmap.py`)
+
+- `GET /api/seat-layouts?airline=&aircraft=` — 배치 목록, `GET /api/seat-layouts/{id}` — 좌석맵 그리기용 전부(열 구조·시설·좌석 특성)
+- `seat_layouts.cabin_rows`(열 구조), `display_name`, `engine_position` 칸을 추가함 (Alembic 12cc3c61cd14) → `alembic upgrade head` 후 `python scripts/seed.py`
+- 화면 컴포넌트는 [web/seatmap/](../web/seatmap/README.md). 확인: `python scripts/run_auth_demo.py` → http://localhost:8000/seatmap-demo
+
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 
 `traits` 키: `cabin_class`(F 일등석·C 비즈니스·V 프리미엄·Y 일반석), `window`, `aisle`, `middle`, `zone`, `deck`(1·2층),

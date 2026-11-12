@@ -44,6 +44,17 @@ def seed_airports(db) -> int:
     return len(AIRPORTS)
 
 
+def map_fields(item: dict) -> dict:
+    """좌석맵 그리기용 값: 표시 이름, 열 구조(층 포함), 엔진 위치."""
+    deck = {}
+    for s in item["seats"]:
+        row = int("".join(c for c in s["seat_number"] if c.isdigit()))
+        deck[row] = s["traits"].get("deck", 1)
+    rows = [{"row": r["row"], "cabin_class": r["cabin_class"], "groups": r["groups"], "deck": deck.get(r["row"], 1)}
+            for r in item["cabin_rows"]]
+    return {"display_name": item.get("title"), "cabin_rows": rows, "engine_position": item.get("engine_position")}
+
+
 def seed_seats(db) -> tuple[int, int]:
     layout_count = seat_count = 0
     for name in SEAT_SOURCES:
@@ -68,6 +79,8 @@ def seed_seats(db) -> tuple[int, int]:
                 layout.source_reference = info["source_reference"]
             layout.facilities = item.get("facilities")
             layout.data_sources = item.get("sources")
+            for k, v in map_fields(item).items():
+                setattr(layout, k, v)
             if layout.layout_id is not None:
                 layout.seats.clear()  # cascade 로 기존 좌석 삭제 후 다시 넣는다
                 db.flush()
