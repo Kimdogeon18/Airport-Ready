@@ -239,6 +239,53 @@ def proximity_score(rows_away):
     return max(0, min(100, round(100 - 20 * (rows_away - 0.5))))
 
 
+# 엔진(날개) 위치 근사: 1층 문 위치를 기준으로 잡는다. (기준, 비율 t)
+#  - "overwing": 날개 위 비상구 가운데에서 1.5열 앞 (협동체는 엔진이 날개 앞쪽 아래에 달림)
+#  - (i, j, t): 앞에서 i번째 문과 j번째 문 사이를 t 만큼 간 위치 (문 번호는 0부터, 1층 출입문만)
+# 일반적인 기체 도면 기준의 근사값이라 ±2열 정도 오차가 있을 수 있다.
+ENGINE_REF = [
+    ("B737", "overwing"), ("A321neo", "overwing"), ("A220", "overwing"),
+    ("A321-200", (2, 2, 0.0, -1.5)),        # 세 번째 문(날개 위 비상구 42·43열)에서 1.5열 앞
+    ("B787", (1, 2, 0.3, 0)),              # L2~L3 사이, L2 쪽
+    ("B777-200", (1, 2, 0.3, 0)),
+    ("B777-300", (2, 3, 0.1, 0)),          # 777-300/300ER 은 L3 가 날개 바로 앞
+    ("A330", (1, 2, 0.45, 0)),
+    ("A350", (1, 2, 0.35, 0)),
+    ("A380", (0, 1, 0.6, 0)),              # 1층 데이터의 첫 문(M2)~다음 문(M3) 사이
+    ("B747", (2, 3, 0.2, 0)),              # 안쪽 엔진이 L3 뒤
+]
+# 엔진과의 거리(열, 음수 = 엔진보다 앞) → 조용함 점수. 엔진 앞쪽이 가장 조용하고, 엔진 옆·뒤가 시끄럽다.
+NOISE_CURVE = [(-8, 100), (-3, 70), (-1, 30), (0, 15), (3, 15), (8, 35), (15, 50)]
+
+
+def engine_quiet_score(rows_from_engine):
+    if rows_from_engine is None:
+        return None
+    x = rows_from_engine
+    if x <= NOISE_CURVE[0][0]:
+        return NOISE_CURVE[0][1]
+    for (x0, y0), (x1, y1) in zip(NOISE_CURVE, NOISE_CURVE[1:]):
+        if x <= x1:
+            return round(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+    return NOISE_CURVE[-1][1]
+
+
+def engine_position(aircraft_type, facilities):
+    """1층 객실 열 번호 기준(행 인덱스) 엔진 위치. 모르면 None."""
+    ref = next((r for prefix, r in ENGINE_REF if aircraft_type.startswith(prefix)), None)
+    if ref is None:
+        return None
+    on1 = [f for f in facilities if f["deck"] == 1 and f["position"] is not None]
+    if ref == "overwing":
+        ow = sorted({f["position"] for f in on1 if f["type"] == "overwing_exit"})
+        return (sum(ow) / len(ow) - 1.5) if ow else None
+    i, j, t, shift = ref
+    doors = sorted({f["position"] for f in on1 if f["type"] in ("exit", "overwing_exit")})
+    if len(doors) <= max(i, j):
+        return None
+    return doors[i] + (doors[j] - doors[i]) * t + shift
+
+
 def parse_facilities(entries, deck):
     """'lavatory 56| L B' → {'type','after_row','before_row','side','deck','near_letters'}"""
     out = []
@@ -403,6 +450,20 @@ def apply_facilities(layout, entries_by_deck, use_image_bassinet, upper_rows):
         })
         if use_image_bassinet:
             s["traits"]["bassinet"] = s["seat_number"] in image_bassinet
+
+    # 엔진 소음: 1층 일반석·프리미엄석만. 2층(747·A380 윗층)은 엔진과 떨어져 있어 조용한 편으로 본다.
+    eng = engine_position(layout["seat_layout"]["aircraft_type"], facilities)
+    for s in layout["seats"]:
+        row = int(re.match(r"\d+", s["seat_number"]).group())
+        d = deck_of(row)
+        rows_from = None
+        if class_of[row] in TARGET_CLASSES and eng is not None:
+            rows_from = None if d != 1 else round(index[1][row] - eng, 1)
+        s["traits"]["engine_rows"] = rows_from
+        s["traits"]["engine_quiet_score"] = (
+            engine_quiet_score(rows_from) if rows_from is not None
+            else (90 if d == 2 and class_of[row] in TARGET_CLASSES else None))
+    layout["engine_position"] = round(eng, 1) if eng is not None else None
     layout["facilities"] = [{k: v for k, v in f.items() if k != "near_letters"} for f in facilities]
 
 
@@ -433,6 +494,7 @@ def build(name):
                              ("공식 배치도의 비상구 좌석 표시" if name == "airpremia" else "배치도 좌석 색 해석(공식 범례 없음)"),
             "front_preferred": "공식 좌석 설명문" if name == "koreanair" else
                                ("없음" if name == "airpremia" else "배치도 좌석 색 해석(공식 범례 없음)"),
+            "engine_noise": "기종별 엔진 위치를 문·날개 위 비상구 위치로 근사(±2열 오차 가능), 엔진 앞쪽일수록 조용함",
         }
     out = {"airline_code": airline_code, "airline_name": raw.get("airline_name", "대한항공"),
            "source": raw["source"], "collected_at": raw["collected_at"], "layouts": layouts}
