@@ -1,0 +1,50 @@
+/* 좌석맵 (담당: 이윤성). 색은 변수로 되어 있어 앱 디자인에 맞게 --sm-* 만 바꾸면 된다. */
+.sm {
+  --sm-ink: #1d2733; --sm-muted: #6b7783; --sm-line: #d8dee4; --sm-surface: #ffffff; --sm-body: #f4f6f8;
+  --sm-hit: #f2b705; --sm-hit-ink: #1c1600; --sm-rec: #1f9d55; --sm-rec-ink: #ffffff;
+  --sm-f: #7b3f9e; --sm-c: #1f5ea6; --sm-v: #0f7a70; --sm-y: #56636f; --sm-seat: #ffffff; --sm-dim: 0.28;
+  font-family: inherit; color: var(--sm-ink);
+}
+@media (prefers-color-scheme: dark) {
+  .sm.sm-auto {
+    --sm-ink: #e6ebf0; --sm-muted: #95a1ad; --sm-line: #34414d; --sm-surface: #1a232c; --sm-body: #141c23;
+    --sm-f: #c495e3; --sm-c: #7fb0ec; --sm-v: #5fd1c4; --sm-y: #a3b0bc; --sm-seat: #1f2b36; --sm-dim: 0.22;
+  }
+}
+.sm-scroll { overflow-x: auto; padding-bottom: 4px; }
+.sm-nose { text-align: center; font-size: 12px; color: var(--sm-muted); margin: 6px 0; }
+.sm-body { border: 2px solid var(--sm-line); border-radius: 50% 50% 28px 28px / 90px 90px 28px 28px;
+  padding: 70px 14px 26px; display: grid; gap: 3px; background: var(--sm-body); width: max-content; margin: 0 auto; }
+.sm-label { font-size: 11px; letter-spacing: 0.06em; color: var(--sm-muted); text-align: center;
+  padding: 10px 0 4px; border-top: 1px dashed var(--sm-line); margin-top: 6px; }
+.sm-label:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.sm-row, .sm-facrow { display: grid; grid-template-columns: 30px auto 30px; align-items: center; gap: 6px; }
+.sm-rn { font-size: 11px; color: var(--sm-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.sm-rn.exit { color: var(--sm-hit-ink); background: var(--sm-hit); border-radius: 4px; font-weight: 600; }
+.sm-seats { display: flex; gap: 16px; justify-content: center; }
+.sm-grp { display: flex; gap: 3px; }
+.sm-seat { width: 26px; height: 26px; border-radius: 6px 6px 4px 4px; border: 2px solid var(--sm-cls); background: var(--sm-seat);
+  font-size: 11px; font-weight: 600; color: var(--sm-cls); cursor: pointer; padding: 0; line-height: 1; position: relative; }
+.sm-seat[data-c="F"] { --sm-cls: var(--sm-f); width: 34px; }
+.sm-seat[data-c="C"] { --sm-cls: var(--sm-c); width: 30px; }
+.sm-seat[data-c="V"] { --sm-cls: var(--sm-v); }
+.sm-seat[data-c="Y"] { --sm-cls: var(--sm-y); }
+.sm-seat:hover { background: color-mix(in srgb, var(--sm-cls) 18%, var(--sm-seat)); }
+.sm-seat.hit { background: var(--sm-hit); border-color: var(--sm-hit); color: var(--sm-hit-ink); }
+.sm-seat.rec { background: var(--sm-rec); border-color: var(--sm-rec); color: var(--sm-rec-ink); }
+.sm-seat.dim { opacity: var(--sm-dim); }
+.sm-seat[aria-pressed="true"] { outline: 2px solid var(--sm-ink); outline-offset: 2px; opacity: 1; }
+.sm-seat .sm-rank { position: absolute; top: -7px; right: -7px; min-width: 14px; height: 14px; border-radius: 7px; font-size: 9px;
+  line-height: 14px; background: var(--sm-ink); color: var(--sm-surface); padding: 0 2px; }
+.sm-gap { width: 26px; height: 26px; visibility: hidden; }
+.sm-facs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; min-height: 18px; }
+.sm-facs .l { justify-self: start; } .sm-facs .c { justify-self: center; } .sm-facs .r { justify-self: end; }
+.sm-facs span { display: flex; gap: 3px; flex-wrap: wrap; }
+.sm-fac { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--sm-surface);
+  border: 1px solid var(--sm-line); color: var(--sm-muted); white-space: nowrap; }
+.sm-fac.lav { color: var(--sm-c); border-color: var(--sm-c); }
+.sm-fac.exit { color: #fff; background: #c0392b; border-color: #c0392b; }
+.sm-fac.ow { color: #c0392b; border-color: #c0392b; }
+.sm-fac.bas { color: var(--sm-v); border-color: var(--sm-v); }
+.sm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--sm-muted); margin: 8px 0; }
+.sm-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 2px solid; vertical-align: -1px; margin-right: 4px; }

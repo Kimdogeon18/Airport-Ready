@@ -21,16 +21,49 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import HTMLResponse  # noqa: E402
 
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
 from app import settings  # noqa: E402
 from app.auth import router as auth_router  # noqa: E402
 from app.notify.router import router as notify_router  # noqa: E402
+from app.seatmap import router as seatmap_router  # noqa: E402
 
-app = FastAPI(title="Airport Ready - 로그인·알림 테스트")
+app = FastAPI(title="Airport Ready - 로그인·알림·좌석맵 테스트")
 # React 개발 서버(Vite 5173 / CRA 3000)에서 쿠키를 주고받으려면 credentials 허용 + 정확한 origin 이 필요하다
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost:3000"],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth_router)
 app.include_router(notify_router)
+app.include_router(seatmap_router)
+
+# 좌석맵 React 컴포넌트를 빌드 없이 확인하는 페이지 (/seatmap-demo). React 앱이 생기면 거기서 import 해서 쓴다.
+WEB = Path(__file__).resolve().parents[2] / "web"
+app.mount("/web", StaticFiles(directory=WEB), name="web")
+SEATMAP_PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>좌석맵 테스트</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/web/seatmap/SeatMap.css">
+<style>body{font-family:system-ui,sans-serif;margin:0} button[aria-pressed=true]{background:#f2b705}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+</head><body><div id="root">불러오는 중…</div>
+<script>
+// web/seatmap 의 JSX 를 그대로 읽어 import/export 만 걷어내고 브라우저에서 변환해 실행한다 (확인용)
+(async () => {
+  const strip = (s) => s.replace(/^import .*$/gm, "").replace(/import\\.meta\\.env\\.VITE_API_BASE \\?\\? ""/g, '""')
+    .replace(/^export default function/gm, "function").replace(/^export (function|const)/gm, "$1")
+    .replace(/^const API = /gm, "var API = ");  // 두 파일을 이어 붙이므로 같은 이름 상수는 var 로
+  const files = await Promise.all(["SeatMap.jsx", "SeatMapDemo.jsx"].map((f) => fetch("/web/seatmap/" + f).then((r) => r.text())));
+  const code = "const { useEffect, useState } = React;\\n" + files.map(strip).join("\\n") +
+    "\\nReactDOM.createRoot(document.getElementById('root')).render(React.createElement(SeatMapDemo));";
+  new Function(Babel.transform(code, { presets: ["react"] }).code)();
+})().catch((e) => { document.getElementById("root").textContent = "오류: " + e; console.error(e); });
+</script></body></html>"""
+
+
+@app.get("/seatmap-demo", response_class=HTMLResponse)
+def seatmap_demo():
+    return SEATMAP_PAGE
 
 PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>로그인·알림 테스트</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">

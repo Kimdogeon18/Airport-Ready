@@ -162,6 +162,10 @@ class SeatLayout(Base):
     facilities: Mapped[list | None] = mapped_column(
         JSON, comment="화장실·갤리·출입문·요람 위치 목록 (type, after_row, before_row, side, deck, position)")
     data_sources: Mapped[dict | None] = mapped_column(JSON, comment="좌석 특성 항목별 출처")
+    display_name: Mapped[str | None] = mapped_column(String(60), comment="화면 표시 이름 (예: 787-9 (278석))")
+    cabin_rows: Mapped[list | None] = mapped_column(
+        JSON, comment="좌석맵 그리기용 열 구조 [{row, cabin_class, groups, deck}] (groups: 통로로 나뉜 좌석 묶음, '.' 은 빈 자리)")
+    engine_position: Mapped[float | None] = mapped_column(comment="1층 열 순번 기준 엔진(날개) 위치 근사값")
 
     seats: Mapped[list["Seat"]] = relationship(back_populates="layout", cascade="all, delete-orphan")
 
