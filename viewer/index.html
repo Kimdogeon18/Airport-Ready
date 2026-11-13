@@ -121,6 +121,18 @@ a { color: inherit; }
 .seat:hover { background: color-mix(in srgb, var(--cls) 18%, var(--seat-bg)); }
 .seat.hit { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); }
 .seat.dim { opacity: var(--dim); }
+.seat.has-symbols { display: inline-grid; align-content: center; justify-items: center; gap: 1px; }
+.seat.dim.has-symbols { opacity: 1; }
+.seat.dim.has-symbols .seat-letter { opacity: var(--dim); }
+.seat.has-symbols .seat-letter { font-size: 9px; }
+.seat-symbols { display: grid; grid-template-columns: repeat(3, 7px); justify-content: center; gap: 1px 0; color: var(--cls); }
+.seat-symbols:has(.seat-symbol:only-child) { grid-template-columns: 11px; }
+.seat-symbols:has(.seat-symbol:nth-child(2):last-child) { grid-template-columns: repeat(2, 9px); }
+.seat.hit .seat-symbols { color: var(--sign-ink); }
+.seat-symbol { display: inline-block; width: 11px; height: 11px; vertical-align: -2px; }
+.seat-symbols .seat-symbol { width: 100%; height: auto; aspect-ratio: 1; }
+.seat.has-symbols:has(.seat-symbol:nth-child(4)) { height: 31px; }
+.seat.party-excluded { border-style: dashed; opacity: 1; }
 .seat[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; opacity: 1; }
 .seat.gap { visibility: hidden; cursor: default; }
 .facrow { display: grid; grid-template-columns: 30px auto 30px; gap: 6px; }
@@ -171,6 +183,18 @@ a { color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .seat { transition: opacity 0.15s, background-color 0.15s; }
 }
+#party { margin: 12px 0; }
+.party-controls, .party-cards { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.party-controls label { display: inline-flex; align-items: center; gap: 6px; }
+.party-controls select, .party-card { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.party-card { text-align: left; cursor: pointer; }
+.party-card[aria-pressed="true"] { border-color: #b58600; box-shadow: inset 0 0 0 1px #b58600; }
+.party-cards { margin-top: 10px; }
+.party-mini { display: flex; gap: 5px; align-items: center; margin-top: 5px; }
+.party-mini > span { display: inline-flex; gap: 2px; }
+.party-mini b { font: inherit; font-size: .75rem; min-width: 1.25em; text-align: center; border: 1px solid var(--line); border-radius: 3px; opacity: .55; }
+.party-mini .chosen { background: #ffc400; color: #231900; opacity: 1; }
+#party-status { font-size: .86rem; margin: 8px 0; }
 </style>
 
 <div class="wrap">
@@ -199,6 +223,8 @@ a { color: inherit; }
         <div class="links" id="links"></div>
       </div>
       <div class="issues" id="issues"></div>
+      <section id="party" aria-label="일행 좌석 배치"></section>
+      <section id="party-preferences" aria-label="좌석 선호 조건"></section>
       <div class="chips" id="chips" role="group" aria-label="좌석 특성 강조"></div>
       <div class="legend" id="legend"></div>
       <div class="cabin-scroll"><div class="cabin" id="cabin"></div></div>
@@ -209,6 +235,7 @@ a { color: inherit; }
 </div>
 
 <script src="seat-data.js"></script>
+<script src="party.js"></script>
 <script>
 // make_viewer_data.py 의 비트 순서와 같아야 한다
 const TRAITS = ["window", "aisle", "middle", "extra_legroom", "front_preferred", "exit_row",
@@ -216,8 +243,8 @@ const TRAITS = ["window", "aisle", "middle", "extra_legroom", "front_preferred",
 const RESTRICTIONS = ["pet_designated", "disabled_designated", "restricted_seat", "exit_row_requirements"];
 const ZONES = ["front", "middle", "back"];
 const LABEL = {
-  window: "창가", aisle: "복도", middle: "가운데", extra_legroom: "엑스트라 레그룸", front_preferred: "전방 선호좌석",
-  exit_row: "비상구 열", bassinet: "유아용 요람", first_rows_of_aircraft: "기체 앞쪽 5열",
+  window: "창가", aisle: "복도", middle: "가운데", extra_legroom: "엑스트라 레그룸", front_preferred: "프론트 존 (전방 선호좌석)",
+  exit_row: "비상구 열", bassinet: "요람 앞 좌석", first_rows_of_aircraft: "기체 앞쪽 5열",
   lav: "화장실 가까움(80점↑)", exit: "출입문 가까움(80점↑)", quiet: "엔진 소음 적음(80점↑)", loud: "엔진 소음 큼(30점↓)", bulkhead: "벽 바로 뒤 좌석", extra_legroom_label: "",
   pet_designated: "반려동물 지정", disabled_designated: "장애인 지정", restricted_seat: "이용제한석",
   exit_row_requirements: "비상구 좌석 조건",
@@ -233,7 +260,8 @@ const FAC = { lavatory: ["화장실", "lav"], lavatory_accessible: ["장애인 �
 
 const D = window.SEAT_DATA;
 const byId = Object.fromEntries(D.layouts.map((l) => [l.id, l]));
-const state = { id: null, seat: null, hl: "none" };
+const state = { id: null, seat: null, hl: "none", size: 1, cabinClass: "Y", pattern: null, sameRow: false, party: null,
+  chosen: null, preferences: [], order: [], showingResult: false };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -296,6 +324,18 @@ function renderHead(l) {
     : `<div>공식 배치도 이미지와 비교가 필요해요 (생성/공식: ${esc(countsText(v))}).</div><ul>${v.issues.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${checked}`;
 }
 
+const SEAT_SYMBOLS = [
+  ["pet_designated", 2, 1, '<path fill="currentColor" d="M8 9c2.5 0 5 2.6 5 4.2 0 2.6-3.1 1.4-5 .8-1.9.6-5 1.8-5-.8C3 11.6 5.5 9 8 9Z"/><ellipse cx="2.8" cy="7.5" rx="1.5" ry="2"/><ellipse cx="6" cy="4.3" rx="1.5" ry="2"/><ellipse cx="10" cy="4.3" rx="1.5" ry="2"/><ellipse cx="13.2" cy="7.5" rx="1.5" ry="2"/>'],
+  ["disabled_designated", 2, 2, '<circle cx="7" cy="2.5" r="1.5"/><path d="M7 5v4h4l2 4h2M7 6h4M5 7.5a4 4 0 1 0 5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["extra_legroom", 1, 8, '<path d="M3 13 13 3M8 3h5v5M3 8v5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["front_preferred", 1, 16, '<path d="m3 8 5-5 5 5M3 13l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["bassinet", 1, 64, '<path d="M2 8h12v2a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8Zm1 0V3h2a4 4 0 0 1 4 4v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'],
+];
+
+function seatSymbol([key, , , path]) {
+  return `<svg class="seat-symbol" data-symbol="${key}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">${path}</svg>`;
+}
+
 function renderChips(l) {
   const seats = Object.values(l.seats);
   $("chips").innerHTML = HIGHLIGHTS.map(([key, label]) => {
@@ -307,6 +347,7 @@ function renderChips(l) {
   $("legend").innerHTML = present.map((c) =>
     `<span><i style="border-color: var(--cls-${c.toLowerCase()})"></i>${CLASS[c]} (${c})</span>`).join("") +
     `<span><i style="border-color: var(--sign); background: var(--sign)"></i>강조된 좌석</span>` +
+    SEAT_SYMBOLS.map(symbol => `<span>${seatSymbol(symbol)} ${LABEL[symbol[0]]}</span>`).join("") +
     `<span><i style="border-color: var(--sign); background: var(--sign); border-radius: 2px"></i>열 번호 표시 = 비상구 열</span>` +
     `<span><b class="fac lav">화장실</b> <b class="fac gal">갤리</b> <b class="fac exit">출입문</b> <b class="fac ow">비상구</b> <b class="fac bas">요람</b> 공식 배치도 기준 위치 (출입문 점수는 하차용 앞쪽 문만 기준)</span>`;
 }
@@ -345,9 +386,15 @@ function renderCabin(l) {
       // '.' 은 배치도 이미지에서 확인한 빈 자리(화장실·벽 등)
       if (x === ".") return `<span class="seat gap" data-c="${cls}" aria-hidden="true"></span>`;
       const id = row + x, s = l.seats[id];
-      const hit = matches(s, state.hl);
-      const cls2 = state.hl === "none" ? "" : hit ? "hit" : "dim";
-      return `<button class="seat ${cls2}" data-c="${cls}" data-seat="${id}" aria-pressed="${state.seat === id}" aria-label="${id} ${CLASS[cls]}">${x}</button>`;
+      const hit = state.party ? state.party.eligible.has(id) : matches(s, state.hl);
+      const cls2 = state.party || state.hl !== "none" ? (hit ? "hit" : "dim") : "";
+      const restrictions = state.party && cls === state.cabinClass && s?.[2]
+        ? RESTRICTIONS.filter((_, i) => s[2] & (1 << i)).map(key => LABEL[key]).join(", ") : "";
+      const hint = restrictions ? `현재 추천 제외 · ${restrictions}` : "";
+      const symbols = SEAT_SYMBOLS.filter(([, field, mask]) => s?.[field] & mask);
+      const description = [...symbols.map(([key]) => LABEL[key]), ...(hint ? [hint] : [])].join(" · ");
+      const content = symbols.length ? `<span class="seat-letter">${x}</span><span class="seat-symbols">${symbols.map(seatSymbol).join("")}</span>` : x;
+      return `<button class="seat ${cls2}${hint ? " party-excluded" : ""}${symbols.length ? " has-symbols" : ""}" data-c="${cls}" data-seat="${id}" aria-pressed="${state.seat === id}" aria-label="${esc([id, CLASS[cls], description].filter(Boolean).join(" · "))}"${description ? ` title="${esc(description)}"` : ""}>${content}</button>`;
     }).join("")}</div>`).join("")}</div>${rn}</div>`;
     const after = facs.filter((f) => f[1] === row && onDeck(f));
     if (after.length) html += facRow(after);
@@ -399,25 +446,171 @@ function renderDetail(l) {
   };
 }
 
+function renderParty(l) {
+  const classes = ["Y", "V"].filter(cls => l.rows.some(row => row[1] === cls));
+  if (!classes.includes(state.cabinClass)) state.cabinClass = classes[0];
+  const options = partyOptions(l, state.cabinClass, state.size);
+  if (!options.some(o => o.key === state.pattern)) {
+    state.pattern = state.size === 1 ? options[0]?.key : null;
+    state.sameRow = false;
+  }
+  const chosen = options.find(o => o.key === state.pattern);
+  state.chosen = chosen;
+  const sameRow = chosen?.pattern.length > 1 ? partyMatch(chosen.blocks, chosen.pattern, true) : null;
+  if (!sameRow) state.sameRow = false;
+  state.candidates = state.sameRow ? sameRow : chosen?.match;
+  state.party = state.candidates;
+  const preview = match => {
+    const ids = new Set(match.example.flatMap(block => block.ids));
+    const keys = new Set(match.example.map(block => block.row.joinKey));
+    return l.rows.filter(r => keys.has(partyRowKey(r))).map(([row, , groups, deck]) =>
+      `<div class="party-mini"><small>${deck === 2 ? "2층 " : ""}${row}열</small>${groups.map(g => `<span>${[...g].map(c =>
+        `<b class="${ids.has(row + c) ? "chosen" : ""}">${c === "." ? "·" : esc(c)}</b>`).join("")}</span>`).join("")}</div>`).join("");
+  };
+  $("party").innerHTML = `<div class="party-controls">
+    <label>몇 분이 탑승하시나요? <select id="party-size">${[1,2,3,4].map(n => `<option value="${n}" ${n === state.size ? "selected" : ""}>${n}명</option>`).join("")}</select></label>
+    <label>좌석 등급 <select id="party-class">${classes.map(c => `<option value="${c}" ${c === state.cabinClass ? "selected" : ""}>${CLASS[c]}</option>`).join("")}</select></label>
+    ${sameRow ? `<label><input id="party-same" type="checkbox" ${state.sameRow ? "checked" : ""}>모두 같은 줄</label>` : ""}
+  </div>
+  ${state.size > 1 && options.length ? `<p>어떻게 나눠 앉으실래요?</p><div class="party-cards">${options.map(o => `
+    <button type="button" class="party-card" data-pattern="${o.key}" aria-pressed="${o.key === state.pattern}">${o.label}${preview(state.sameRow && o === chosen ? sameRow : o.match)}</button>`).join("")}</div>` : ""}
+  <p id="party-status" aria-live="polite">${state.party ? `노란 좌석은 선택한 모양에 포함될 수 있는 자리입니다. 카드의 색칠은 한 조합 예시입니다.` : options.length ? "카드를 고르면 도면에 해당 좌석이 표시됩니다." : "이 등급에서 조건에 맞는 좌석 배치가 없습니다."} 좌석도 기준이며 예약 가능 여부는 확인하지 않습니다.</p>`;
+}
+
+function updateParty(l) {
+  state.hl = "none";
+  state.preferences = []; state.order = []; state.showingResult = false;
+  renderParty(l); renderPreferences(l); renderChips(l); renderCabin(l);
+}
+
+function renderPreferences(l) {
+  const panel = $("party-preferences");
+  if (!state.chosen || !state.party) { panel.innerHTML = ""; return; }
+  const options = Object.entries(PARTY_PREFERENCES).filter(([key, [, read]]) => {
+    const values = [...state.candidates.eligible].map(id => read(l.seats[id])).filter(value => value != null);
+    return ["window", "aisle", "legroom"].includes(key) ? values.includes(1) : values.length > 0;
+  });
+  const left = state.preferences.filter(key => !state.order.includes(key));
+  panel.innerHTML = `<p><strong>더 필요한 조건이 있나요?</strong> 여러 개 선택할 수 있어요.</p>
+    <div class="party-controls">${options.map(([key, [label]]) => `<label>
+      <input type="checkbox" data-pref="${key}" ${state.preferences.includes(key) ? "checked" : ""}>
+      ${label}</label>`).join("")}</div>
+    ${state.preferences.length > 1 ? `<p><strong>어떤 조건을 먼저 볼까요?</strong> 중요한 순서대로 골라주세요.</p>
+      ${state.order.length ? `<ol>${state.order.map(key => `<li>${PARTY_PREFERENCES[key][0]}</li>`).join("")}</ol>` : ""}
+      <div class="party-controls">${left.map(key => `<button type="button" class="party-card" data-priority="${key}">${PARTY_PREFERENCES[key][0]}</button>`).join("")}
+      <button type="button" id="party-reorder" class="party-card" ${state.order.length ? "" : "disabled"}>순서 다시 정하기</button></div>` : ""}
+    <p>일행 전원이 선택한 조건을 모두 충족하는 조합에서 우선순위를 비교합니다.</p>
+    <button type="button" id="party-result" class="party-card" ${state.preferences.length > 1 && left.length ? "disabled" : ""}>${state.preferences.length ? "추천 조합 보기" : "이대로 볼래요"}</button>
+    <button type="button" id="party-back" class="party-card" ${state.showingResult ? "" : "hidden"}>전체 후보 다시 보기</button>
+    <p id="party-result-text" aria-live="polite" tabindex="-1"></p>`;
+}
+
+$("party-preferences").addEventListener("change", e => {
+  const key = e.target.dataset.pref;
+  if (!key) return;
+  const old = state.preferences.filter(item => item !== key);
+  state.preferences = e.target.checked ? [...old, key] : old;
+  state.order = state.order.filter(item => state.preferences.includes(item));
+  restorePartyCandidates();
+  $("party-preferences").querySelector(`[data-pref="${key}"]`)?.focus();
+});
+
+function restorePartyCandidates() {
+  const l = byId[state.id];
+  state.showingResult = false;
+  renderParty(l); renderPreferences(l); renderCabin(l);
+}
+
+$("party-preferences").addEventListener("click", e => {
+  const { id, dataset } = e.target;
+  if (dataset.priority) {
+    state.order.push(dataset.priority);
+    renderPreferences(byId[state.id]);
+    ($("party-preferences").querySelector("[data-priority]") || $("party-result")).focus();
+  } else if (id === "party-reorder" || id === "party-back") {
+    if (id === "party-reorder") state.order = [];
+    restorePartyCandidates();
+  } else if (id === "party-result") {
+    const l = byId[state.id];
+    const { blocks, pattern } = state.chosen;
+    const priorities = state.preferences.length > 1 ? state.order : state.preferences;
+    if (priorities.length !== state.preferences.length) return;
+    const filtered = partyBlocksForPreferences(l, blocks, priorities);
+    const result = priorities.length ? rankParty(l, filtered, pattern, state.sameRow, priorities) : null;
+    if (priorities.length && !result) {
+      restorePartyCandidates();
+      const required = priorities.map(key => PARTY_PREFERENCES[key][0]).join(", ");
+      const message = $("party-result-text");
+      message.textContent = `이 배치에서 ${required} 조건을 일행 전원이 만족하는 조합이 없어요. 위에서 조건을 해제하거나 앉는 방식을 다시 골라주세요.`;
+      message.focus();
+      return;
+    }
+    state.showingResult = Boolean(result);
+    renderPreferences(l);
+    if (result) {
+      state.party = result;
+      const groups = result.example.map(block => block.ids.join("·")).join(" / ");
+      const tied = result.eligible.size > state.size;
+      $("party-result-text").textContent = tied
+        ? `동점 후보에 포함된 좌석 ${result.eligible.size}개. 추천 배치 예시 ${groups}.`
+        : `추천 조합 ${groups}. 선택한 조건을 중요도 순서대로 비교한 결과입니다.`;
+      $("party-status").textContent = "노란색은 최상위 후보, 점선은 이용 조건 확인이 필요한 좌석입니다. 좌석을 누르면 상세 정보가 나옵니다. 예약 가능 여부는 확인하지 않습니다.";
+    } else {
+      $("party-result-text").textContent = "현재 도면에 선택한 배치의 후보를 표시했습니다.";
+    }
+    renderCabin(l);
+    const firstHighlighted = $("cabin").querySelector(".seat.hit");
+    firstHighlighted?.scrollIntoView({ block: "center", inline: "nearest" });
+    firstHighlighted?.focus({ preventScroll: true });
+  }
+});
+
 function select(id, keepSeat) {
   const l = byId[id] || byId["ke-a321neo-neo-182"] || D.layouts[0];
+  if (state.id !== l.id) { state.pattern = null; state.sameRow = false; }
   state.id = l.id;
   if (!keepSeat || !l.seats[state.seat]) {
     state.seat = l.seats["28D"] ? "28D" : Object.keys(l.seats)[0];
   }
-  renderList(); renderHead(l); renderChips(l); renderCabin(l); renderDetail(l);
+  renderList(); renderHead(l); updateParty(l); renderDetail(l);
   try { history.replaceState(null, "", "#" + l.id); } catch (e) {}
 }
 
 document.addEventListener("click", (e) => {
+  const card = e.target.closest(".party-card[data-pattern]");
+  if (card) {
+    state.pattern = card.dataset.pattern; state.sameRow = false;
+    updateParty(byId[state.id]);
+    $("party").querySelector('[aria-pressed="true"]')?.focus();
+    return;
+  }
   const item = e.target.closest(".item");
   if (item) return select(item.dataset.id);
   const chip = e.target.closest(".chip");
-  if (chip) { state.hl = chip.dataset.hl; const l = byId[state.id]; renderChips(l); renderCabin(l); return; }
+  if (chip) {
+    const l = byId[state.id];
+    state.pattern = null; state.sameRow = false;
+    updateParty(l);
+    state.party = null; state.hl = chip.dataset.hl;
+    renderPreferences(l); renderChips(l); renderCabin(l);
+    return;
+  }
   const seat = e.target.closest(".seat");
   if (seat) { state.seat = seat.dataset.seat; const l = byId[state.id]; renderCabin(l); renderDetail(l); }
 });
 $("pick").addEventListener("change", (e) => select(e.target.value));
+
+$("party").addEventListener("change", e => {
+  const { id, value, checked } = e.target;
+  if (id === "party-same") state.sameRow = checked;
+  if (id === "party-size" || id === "party-class") {
+    if (id === "party-size") state.size = Number(value);
+    else state.cabinClass = value;
+    state.pattern = null; state.sameRow = false;
+  }
+  updateParty(byId[state.id]);
+  $(id)?.focus();
+});
 
 renderTally();
 select(location.hash.slice(1));
