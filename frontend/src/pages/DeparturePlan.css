@@ -29,26 +29,30 @@
 .departure-fields {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
 }
 
-.departure-options {
-  padding: 14px 0 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 0;
+.departure-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: white;
 }
 
-.departure-options summary {
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 700;
-  padding-block: 4px;
-}
+.departure-dialog::backdrop { background: rgb(17 37 64 / 45%); }
+.departure-dialog h2 { margin: 0 0 12px; }
 
 .departure-options-content {
   display: grid;
   gap: 10px;
-  padding-top: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .departure-options-content > label {
@@ -60,7 +64,63 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.departure-note { margin: 12px 0 0; }
+.departure-form,
+.departure-place,
+.departure-matches {
+  display: grid;
+  gap: 12px;
+}
+
+.departure-form > .button { justify-self: start; }
+
+.departure-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.departure-actions,
+.departure-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.departure-matches,
+.departure-breakdown {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.departure-matches button {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  text-align: left;
+}
+
+.departure-result {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #e7f2fc;
+}
+
+.departure-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+
+.departure-times dt { color: var(--muted); }
+.departure-times dd { margin: 0; font-size: 20px; font-weight: 700; }
+.departure-breakdown li { padding: 4px 9px; border-radius: 6px; background: white; }
 
 @media (max-width: 760px) {
   .departure-airport { flex-wrap: wrap; padding: 14px; gap: 10px; }

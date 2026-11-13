@@ -1,14 +1,90 @@
+import { useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import Panel from '../components/Panel.jsx'
 import './DeparturePlan.css'
 
-const airportTasks = ['식사', '면세점', '환전', '라운지']
+const airportTasks = { meal: '식사', shopping: '면세점', exchange: '환전', lounge: '라운지' }
+const minuteLabels = {
+  travel: '이동', airport: '공항 기본 여유', check_in: '현장 체크인',
+  baggage: '수하물 위탁', tasks: '공항에서 할 일', extra: '추가 여유시간',
+}
+const dateTime = new Intl.DateTimeFormat('ko-KR', {
+  month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  hourCycle: 'h23', timeZone: 'Asia/Seoul',
+})
+
+function travelSource(result) {
+  if (result.source === 'kakao_transit') return '카카오맵 대중교통 경로 기준. 이른 아침이나 늦은 밤에는 운행시간을 확인하세요.'
+  if (result.source === 'kakao') return '카카오모빌리티의 현재 교통 기준 · ' + result.distance_km + ' km'
+  return '직접 입력한 이동 시간 기준'
+}
+
+async function departureRequest(path, options) {
+  let response
+  try {
+    response = await fetch('/api/departure/' + path, options)
+  } catch {
+    throw new Error('백엔드에 연결할 수 없어요. 백엔드가 실행 중인지 확인하세요.')
+  }
+  if (response.status === 404) {
+    throw new Error('출발시간 API를 찾을 수 없어요. Airport Ready 백엔드를 재시작한 뒤 다시 시도하세요.')
+  }
+  const data = await response.json().catch(() => null)
+  if (!data) throw new Error('백엔드 응답을 확인할 수 없어요. 백엔드가 실행 중인지 확인하세요.')
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '입력값을 확인하세요.')
+  return data
+}
+
+function DepartureResult({ result }) {
+  return (
+    <section className="departure-result" aria-label="출발시간 계산 결과" aria-live="polite">
+      <dl className="departure-times">
+        <div><dt>권장 출발</dt><dd>{dateTime.format(new Date(result.leave_at))}</dd></div>
+        <div><dt>권장 공항 도착</dt><dd>{dateTime.format(new Date(result.arrive_at))}</dd></div>
+        <div><dt>권장 보안검색 줄 도착</dt><dd>{dateTime.format(new Date(result.security_at))}</dd></div>
+      </dl>
+      {result.leave_time_passed && <p role="status">권장 출발 시간이 지났어요. 지금 출발해도 제시간에 도착하기 어려울 수 있어요.</p>}
+      <p className="field-help">
+        {travelSource(result)} · 한국시간
+      </p>
+      <ul className="departure-breakdown">
+        {Object.entries(minuteLabels).filter(([key]) => key === 'travel' || result.minutes[key]).map(([key, label]) => (
+          <li key={key}>{label} {result.minutes[key]}분</li>
+        ))}
+        {result.security.status === 'ok' && <li>실시간 혼잡 반영 {result.security.minutes}분</li>}
+      </ul>
+      {result.security.status === 'ok' ? (
+        <p className="field-help">
+          {result.security.source === 'incheon'
+            ? `현재 대기가 가장 짧은 ${result.security.checkpoint} · ${result.security.minutes}분 대기`
+            : `신분확인부터 보안검색까지 평균 약 ${result.security.minutes}분`}
+          {' · '}{dateTime.format(new Date(result.security.observed_at))} 집계. 실제 도착 시점의 혼잡도는 달라질 수 있어요.
+        </p>
+      ) : (
+        <p className="field-help">
+          {result.security.status === 'unsupported'
+            ? '이 항공편은 실시간 보안검색 소요시간을 제공하지 않아요. 기본 준비 시간을 적용했어요.'
+            : '최근 보안검색 소요시간을 확인할 수 없어 기본 준비 시간을 적용했어요.'}
+        </p>
+      )}
+      {result.smart_pass && (
+        <p className="field-help">
+          스마트패스 등록을 완료했다면 출국장 전용라인을 이용할 수 있어요.
+          전용라인의 별도 대기시간은 제공되지 않아 공항 공통 기준으로 계산했어요.
+          {' '}<a href="https://www.airport.kr/ap_ko/888/subview.do" target="_blank" rel="noreferrer">스마트패스 전용라인 위치</a>
+        </p>
+      )}
+      <p className="field-help">공항 기본 여유는 터미널 안 이동과 탑승 전 대기 등을 고려한 서비스 기준이에요. 항공사의 수속 마감 시간도 확인하세요.</p>
+    </section>
+  )
+}
 
 export default function DeparturePlan({ flight, search }) {
   const airport = flight?.departure_name
     ? flight.departure_name + ' (' + flight.departure_airport + ')'
     : flight?.departure_airport
   const hasChoices = search?.flights.length > 1
+  const canCalculate = flight?.scheduled_departure && search?.departure_date && !flight.status?.includes('결항')
 
   return (
     <div className="departure-plan">
@@ -30,40 +106,207 @@ export default function DeparturePlan({ flight, search }) {
         </a>
       </section>
 
-      <Panel title="공항까지 어떻게 가나요?">
+      {canCalculate ? <DepartureForm flight={flight} departureDate={search.departure_date} /> : (
+        flight && <p className="field-help">이 항공편의 출발시간을 계산할 수 없어요.</p>
+      )}
+    </div>
+  )
+}
+
+function DepartureForm({ flight, departureDate }) {
+  const [transport, setTransport] = useState('car')
+  const [manual, setManual] = useState(false)
+  const [query, setQuery] = useState('')
+  const [origin, setOrigin] = useState(null)
+  const [places, setPlaces] = useState([])
+  const [placeMessage, setPlaceMessage] = useState('')
+  const [finding, setFinding] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [travelMinutes, setTravelMinutes] = useState('')
+  const [calculating, setCalculating] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState(null)
+  const optionsDialog = useRef(null)
+
+  async function findPlaces() {
+    if (query.trim().length < 2) {
+      setPlaceMessage('장소나 주소를 두 글자 이상 입력하세요.')
+      return
+    }
+    setFinding(true)
+    setPlaces([])
+    setOrigin(null)
+    setResult(null)
+    setPlaceMessage('')
+    try {
+      const matches = await departureRequest('places?' + new URLSearchParams({ q: query.trim() }))
+      setPlaces(matches)
+      if (!matches.length) setPlaceMessage('검색 결과가 없어요. 다른 이름이나 주소로 검색하세요.')
+    } catch (err) {
+      setPlaceMessage(err.message)
+    } finally {
+      setFinding(false)
+    }
+  }
+
+  function locate() {
+    setPlaceMessage('')
+    if (!window.isSecureContext) {
+      setPlaceMessage('현재 위치를 사용하려면 Chrome이나 Edge에서 http://localhost:5173 또는 HTTPS 주소로 열어 주세요.')
+      return
+    }
+    if (!navigator.geolocation) {
+      setPlaceMessage('이 브라우저에서는 현재 위치를 사용할 수 없어요.')
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setQuery('')
+      setPlaces([])
+      setOrigin({ name: '현재 위치', longitude: coords.longitude, latitude: coords.latitude })
+      setResult(null)
+      setLocating(false)
+    }, (locationError) => {
+      setPlaceMessage(locationError.code === 1
+        ? '주소창 왼쪽의 사이트 설정에서 위치를 허용하세요. VS Code 미리보기라면 Chrome이나 Edge에서 다시 시도하세요.'
+        : '기기에서 위치를 확인하지 못했어요. Windows 위치 서비스를 확인하거나 출발지를 검색하세요.')
+      setLocating(false)
+    }, { timeout: 12000, maximumAge: 60000 })
+  }
+
+  function openOptions(event) {
+    event.preventDefault()
+    if (!manual && !origin) {
+      if (places.length) setPlaceMessage('검색 결과에서 출발지를 선택하세요.')
+      else void findPlaces()
+      return
+    }
+    setError('')
+    optionsDialog.current.showModal()
+  }
+
+  async function calculate(event) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setCalculating(true)
+    setError('')
+    setResult(null)
+    try {
+      const plan = await departureRequest('plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          departure_date: departureDate,
+          scheduled_departure: flight.scheduled_departure,
+          airport: flight.departure_airport,
+          terminal: ['T1', 'T2'].includes(flight.terminal) ? flight.terminal : null,
+          flight_type: flight.flight_type ?? null,
+          transport,
+          origin: manual ? null : origin,
+          travel_minutes: manual ? Number(travelMinutes) : null,
+          checked_bag: form.has('bag'),
+          online_check_in: form.has('check-in'),
+          smart_pass: form.has('smart-pass'),
+          tasks: form.getAll('task'),
+          extra_minutes: Number(form.get('extra')),
+        }),
+      })
+      setResult(plan)
+      optionsDialog.current.close()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setCalculating(false)
+    }
+  }
+
+  return (
+    <Panel title="공항까지 어떻게 가나요?">
+      <form className="departure-form" onSubmit={openOptions} onChange={() => setResult(null)}>
         <div className="departure-fields">
-          <label>출발지<input /></label>
+          {manual ? (
+            <label>공항까지 걸리는 시간 (분)
+              <input type="number" min="1" max="1440" required value={travelMinutes} onChange={(event) => setTravelMinutes(event.target.value)} />
+            </label>
+          ) : (
+            <div className="departure-place">
+              <label>출발지
+                <input value={query} disabled={finding || locating} maxLength="100" placeholder="장소 또는 주소 검색" onChange={(event) => {
+                  setQuery(event.target.value)
+                  setOrigin(null)
+                  setPlaces([])
+                  setPlaceMessage('')
+                }} />
+              </label>
+              <div className="departure-actions">
+                <button className="button secondary" type="button" disabled={finding || locating} onClick={findPlaces}>출발지 검색</button>
+                <button className="button secondary" type="button" disabled={finding || locating} onClick={locate}>
+                  {locating ? '현재 위치 확인 중…' : '현재 위치 사용'}
+                </button>
+              </div>
+              {finding && <p className="field-help" role="status">출발지를 확인하고 있어요.</p>}
+              {placeMessage && <p className="field-help" role="status">{placeMessage}</p>}
+              {origin && <p className="field-help" role="status">선택한 출발지 · {origin.name}{origin.address && ' · ' + origin.address}</p>}
+              {places.length > 0 && (
+                <ul className="departure-matches" aria-label="출발지 검색 결과">
+                  {places.map((place) => (
+                    <li key={[place.name, place.longitude, place.latitude].join(':')}>
+                      <button className="button secondary" type="button" onClick={() => { setOrigin(place); setPlaces([]) }}>
+                        <strong>{place.name}</strong><span>{place.address}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <label>
             이동수단
-            <select>
-              <option>자가용</option>
-              <option>대중교통</option>
-              <option>택시</option>
+            <select value={transport} onChange={(event) => setTransport(event.target.value)}>
+              <option value="car">자가용</option>
+              <option value="transit">대중교통</option>
+              <option value="taxi">택시</option>
             </select>
           </label>
         </div>
+        <label className="option"><input type="checkbox" checked={manual} onChange={(event) => setManual(event.target.checked)} /> 이동 시간 직접 입력</label>
 
-        <details className="departure-options">
-          <summary>공항에서 보낼 시간 설정</summary>
-          <div className="departure-options-content">
+        <button className="button" type="submit" disabled={finding || locating} aria-haspopup="dialog">다음</button>
+      </form>
+      <dialog className="departure-dialog" ref={optionsDialog} aria-labelledby="departure-dialog-title" onCancel={(event) => {
+        if (calculating) event.preventDefault()
+      }}>
+        <h2 id="departure-dialog-title" tabIndex={-1} autoFocus>공항에서 보낼 시간 설정</h2>
+        <form onSubmit={calculate}>
+          <fieldset className="departure-options-content" disabled={calculating}>
             <fieldset>
               <legend>탑승 준비</legend>
-              <label className="option"><input type="checkbox" /> 위탁 수하물 있음</label>
-              <label className="option"><input type="checkbox" /> 온라인 체크인 완료</label>
+              <label className="option"><input type="checkbox" name="bag" /> 위탁 수하물 있음</label>
+              <label className="option"><input type="checkbox" name="check-in" /> 온라인 체크인 완료</label>
+              {flight.departure_airport === 'ICN' && (
+                <label className="option"><input type="checkbox" name="smart-pass" /> 스마트패스에 탑승권 등록 완료</label>
+              )}
             </fieldset>
             <fieldset>
               <legend>공항에서 할 일</legend>
               <div className="airport-tasks">
-                {airportTasks.map((task) => (
-                  <label className="option" key={task}><input type="checkbox" /> {task}</label>
+                {Object.entries(airportTasks).map(([key, label]) => (
+                    <label className="option" key={key}><input type="checkbox" name="task" value={key} /> {label}</label>
                 ))}
               </div>
             </fieldset>
-            <label>추가 여유시간 (분)<input type="number" min="0" /></label>
+            <label>추가 여유시간 (분)<input name="extra" type="number" min="0" max="360" /></label>
+          </fieldset>
+          {error && <p className="field-help" role="alert">{error}</p>}
+          <div className="departure-dialog-actions">
+            <button className="button secondary" type="button" disabled={calculating} onClick={() => optionsDialog.current.close()}>이전</button>
+            <button className="button" type="submit" disabled={calculating}>
+              {calculating ? '계산 중…' : '권장 출발시간 계산'}
+            </button>
           </div>
-        </details>
-        <p className="field-help departure-note">출발시간 계산 기능은 준비 중이에요.</p>
-      </Panel>
-    </div>
+        </form>
+      </dialog>
+      {result && <DepartureResult result={result} />}
+    </Panel>
   )
 }

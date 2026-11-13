@@ -8,6 +8,8 @@
 
 KAKAO_JAVASCRIPT_KEY 는 화면(프론트엔드)에서 지도를 그릴 때 쓴다. 서버에서는 쓰지 않는다.
 """
+from math import ceil
+
 import requests
 
 from .common import TIMEOUT, ExternalApiError, key
@@ -35,6 +37,21 @@ def search_place(query: str, size: int = 5) -> list[dict]:
 def search_address(query: str) -> list[dict]:
     """주소로 좌표 찾기."""
     return _get(f"{LOCAL}/address.json", {"query": query})["documents"]
+
+
+def transit_route(origin: tuple[float, float], destination: tuple[float, float]) -> dict:
+    data = _get("https://dapi.kakao.com/v2/routing/publictraffic", {
+        "start_x": origin[0],
+        "start_y": origin[1],
+        "end_x": destination[0],
+        "end_y": destination[1],
+    })
+    routes = [route.get("properties", {}) for route in data.get("routes", [])]
+    routes = [route for route in routes if route.get("totalTime", 0) > 0]
+    if not routes:
+        raise ExternalApiError("No public transit route returned")
+    fastest = min(routes, key=lambda route: route["totalTime"])
+    return {"duration_min": ceil(fastest["totalTime"] / 60)}
 
 
 def car_route(origin: tuple[float, float], destination: tuple[float, float], departure_time: str | None = None) -> dict:

@@ -74,7 +74,7 @@ export default function App() {
 
   function selectFlight(index) {
     setSelectedFlightIndex(index)
-    window.location.hash = 'departure'
+    window.location.hash = tools[1].id
   }
 
   return (
