@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
+import ClearableInput from '../components/ClearableInput.jsx'
 import Icon from '../components/Icon.jsx'
 import Panel from '../components/Panel.jsx'
 import './DeparturePlan.css'
 
 const airportTasks = { meal: '식사', shopping: '면세점', exchange: '환전', lounge: '라운지' }
 const minuteLabels = {
-  travel: '이동', airport: '공항 기본 여유', check_in: '현장 체크인',
+  travel: '이동', check_in: '현장 체크인',
   baggage: '수하물 위탁', tasks: '공항에서 할 일', extra: '추가 여유시간',
 }
 const dateTime = new Intl.DateTimeFormat('ko-KR', {
@@ -63,8 +64,8 @@ function DepartureResult({ result }) {
       ) : (
         <p className="field-help">
           {result.security.status === 'unsupported'
-            ? '이 항공편은 실시간 보안검색 소요시간을 제공하지 않아요. 기본 준비 시간을 적용했어요.'
-            : '최근 보안검색 소요시간을 확인할 수 없어 기본 준비 시간을 적용했어요.'}
+            ? '이 항공편은 실시간 보안검색 소요시간을 제공하지 않아요.'
+            : '최근 보안검색 소요시간을 확인할 수 없어요.'}
         </p>
       )}
       {result.smart_pass && (
@@ -74,7 +75,7 @@ function DepartureResult({ result }) {
           {' '}<a href="https://www.airport.kr/ap_ko/888/subview.do" target="_blank" rel="noreferrer">스마트패스 전용라인 위치</a>
         </p>
       )}
-      <p className="field-help">공항 기본 여유는 터미널 안 이동과 탑승 전 대기 등을 고려한 서비스 기준이에요. 항공사의 수속 마감 시간도 확인하세요.</p>
+      <p className="field-help">항공사의 수속·탑승 마감 시각을 확인하고 필요한 시간은 추가 여유시간에 입력하세요.</p>
     </section>
   )
 }
@@ -127,6 +128,14 @@ function DepartureForm({ flight, departureDate }) {
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
   const optionsDialog = useRef(null)
+
+  function updateQuery(value) {
+    setQuery(value)
+    setOrigin(null)
+    setPlaces([])
+    setPlaceMessage('')
+    setResult(null)
+  }
 
   async function findPlaces() {
     if (query.trim().length < 2) {
@@ -230,14 +239,15 @@ function DepartureForm({ flight, departureDate }) {
             </label>
           ) : (
             <div className="departure-place">
-              <label>출발지
-                <input value={query} disabled={finding || locating} maxLength="100" placeholder="장소 또는 주소 검색" onChange={(event) => {
-                  setQuery(event.target.value)
-                  setOrigin(null)
-                  setPlaces([])
-                  setPlaceMessage('')
-                }} />
-              </label>
+              <ClearableInput
+                label="출발지"
+                value={query || origin?.name || ''}
+                disabled={finding || locating}
+                maxLength={100}
+                placeholder="장소 또는 주소 검색"
+                onChange={(event) => updateQuery(event.target.value)}
+                onClear={() => updateQuery('')}
+              />
               <div className="departure-actions">
                 <button className="button secondary" type="button" disabled={finding || locating} onClick={findPlaces}>출발지 검색</button>
                 <button className="button secondary" type="button" disabled={finding || locating} onClick={locate}>

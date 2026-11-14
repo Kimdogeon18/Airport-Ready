@@ -114,16 +114,14 @@ def calculate_departure(plan: DepartureRequest) -> dict:
             source = "kakao"
         travel = route["duration_min"]
 
-    domestic = plan.flight_type == "domestic"
-    before_security, after_security = (30, 60) if domestic else (60, 120)
     check_in = 0 if plan.online_check_in else 15
     baggage = 15 if plan.checked_bag else 0
     early_tasks = sum(TASK_MINUTES[task] for task in plan.tasks - POST_SECURITY_TASKS)
     late_tasks = sum(TASK_MINUTES[task] for task in plan.tasks & POST_SECURITY_TASKS)
     security = live_security(plan, datetime.now(KOREA_TIME))
     security_minutes = security.get("minutes", 0)
-    security_at = flight_at - timedelta(minutes=after_security + security_minutes + late_tasks)
-    arrival_at = security_at - timedelta(minutes=before_security + check_in + baggage + early_tasks + plan.extra_minutes)
+    security_at = flight_at - timedelta(minutes=security_minutes + late_tasks)
+    arrival_at = security_at - timedelta(minutes=check_in + baggage + early_tasks + plan.extra_minutes)
     leave_at = arrival_at - timedelta(minutes=travel)
     return {
         "leave_at": leave_at,
@@ -136,7 +134,6 @@ def calculate_departure(plan: DepartureRequest) -> dict:
         "distance_km": distance,
         "minutes": {
             "travel": travel,
-            "airport": before_security + after_security,
             "check_in": check_in,
             "baggage": baggage,
             "tasks": early_tasks + late_tasks,

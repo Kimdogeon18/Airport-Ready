@@ -1,4 +1,13 @@
 .flight-search { max-width: 760px; }
+.registration-desk .flight-query-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.registration-desk .flight-query-ticket .flight-search-actions {
+  justify-items: start;
+  margin-top: 0;
+}
 .flight-method { margin: 0 0 20px; padding: 0; border: 0; }
 .flight-method legend { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
 .method-options { display: flex; flex-wrap: wrap; gap: 6px 20px; }

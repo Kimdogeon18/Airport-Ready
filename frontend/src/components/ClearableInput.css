@@ -1,0 +1,31 @@
+.clearable-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+
+.panel .clearable-field > label:not(.option) { margin: 0; }
+.clearable-input { position: relative; }
+.panel .clearable-input input[type='text'] { padding-inline-end: 44px; }
+
+.clearable-input button {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.clearable-input button:hover:not(:disabled) { background: #e7f2fc; color: var(--ink); }

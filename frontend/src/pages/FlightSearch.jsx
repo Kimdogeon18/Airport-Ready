@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ClearableInput from '../components/ClearableInput.jsx'
 import Panel from '../components/Panel.jsx'
 import './FlightSearch.css'
 
@@ -18,15 +19,46 @@ async function fetchFlights(number, date, signal) {
 
 export default function FlightSearch({ title = '조회 정보', onResult }) {
   const [method, setMethod] = useState('number')
+  const [number, setNumber] = useState('')
+  const [date, setDate] = useState('')
+  const [reading, setReading] = useState(false)
+  const [ticketNotice, setTicketNotice] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef(null)
 
   useEffect(() => () => pending.current?.abort(), [])
 
+  async function recognizeTicket(ticket) {
+    setNumber('')
+    setDate('')
+    setError('')
+    setTicketNotice('')
+    if (!ticket) return
+    setReading(true)
+    try {
+      const { readTicket, MAX_TICKET_BYTES } = await import('./ticketReader.js')
+      if (ticket.size > MAX_TICKET_BYTES) {
+        setError('15MB 이하의 항공권 파일을 선택하세요.')
+        return
+      }
+      const details = await readTicket(ticket)
+      setNumber(details.number)
+      setDate(details.date)
+      const message = details.number && details.date
+        ? '항공편명과 출발일이 맞는지 확인한 뒤 조회하세요.'
+        : '인식되지 않았거나 여러 후보가 있는 항목은 직접 입력하세요.'
+      setTicketNotice(details.pageLimitReached ? 'PDF의 처음 5페이지만 확인했어요. ' + message : message)
+    } catch {
+      setError('항공권을 읽지 못했어요. 다른 파일을 선택하거나 항공편명과 출발일을 직접 입력하세요.')
+    } finally {
+      setReading(false)
+    }
+  }
+
   async function search(event) {
     event.preventDefault()
-    if (pending.current || method !== 'number') return
+    if (pending.current || reading) return
 
     const fields = new FormData(event.currentTarget)
     const flightNumber = fields.get('flight_number').replace(/\s+/g, '').toUpperCase()
@@ -68,8 +100,8 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
   return (
     <div className="flight-search">
       <Panel title={title}>
-        <form onSubmit={search} aria-busy={loading}>
-          <fieldset className="flight-method" disabled={loading}>
+        <form onSubmit={search} aria-busy={loading || reading}>
+          <fieldset className="flight-method" disabled={loading || reading}>
             <legend>조회 방법</legend>
             <div className="method-options">
               {methods.map(({ id, label }) => (
@@ -86,31 +118,50 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
               ))}
             </div>
           </fieldset>
-          <div className="flight-query">
-            <div hidden={method !== 'number'}>
-              <div className="flight-fields">
-                <label>
-                  항공편명
-                  <input name="flight_number" required={method === 'number'} maxLength={16} aria-describedby="flight-number-help" autoCapitalize="characters" spellCheck={false} />
-                </label>
-                <label>출발일<input name="departure_date" type="date" required={method === 'number'} /></label>
-              </div>
-              <p className="field-help" id="flight-number-help">예약 내역이나 항공권에 표시된 편명을 그대로 입력하세요.</p>
-            </div>
+          <div className={method === 'ticket' ? 'flight-query flight-query-ticket' : 'flight-query'}>
             <div hidden={method !== 'ticket'}>
               <div className="upload">
                 <label>
                   항공권 파일 선택
-                  <input type="file" accept="image/*,.pdf" aria-describedby="ticket-file-help" />
+                  <input type="file" accept="image/*,.pdf" disabled={reading || loading} aria-describedby="ticket-file-help" onChange={(event) => {
+                    const file = event.target.files[0]
+                    if (file) void recognizeTicket(file)
+                  }} />
                 </label>
-                <p className="field-help" id="ticket-file-help">이미지 또는 PDF를 선택할 수 있어요. 파일은 전송되지 않아요.</p>
+                <p className="field-help" id="ticket-file-help">이미지 또는 PDF · 최대 15MB · 파일은 브라우저에서 처리돼요.</p>
+                <p className="field-help" role="status">{reading
+                  ? '항공권에서 항공편명과 출발일을 읽는 중이에요.'
+                  : ticketNotice || '파일을 선택하면 항공편명과 출발일을 자동으로 읽어요.'}</p>
               </div>
             </div>
+            <div>
+              <div className="flight-fields">
+                <ClearableInput
+                  label="항공편명"
+                  name="flight_number"
+                  value={number}
+                  onChange={(event) => setNumber(event.target.value)}
+                  onClear={() => {
+                    setNumber('')
+                    setError('')
+                  }}
+                  disabled={loading || reading}
+                  required
+                  maxLength={16}
+                  aria-describedby="flight-number-help"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+                <label>출발일<input name="departure_date" type="date" required disabled={reading || loading} value={date} onChange={(event) => setDate(event.target.value)} /></label>
+              </div>
+              <p className="field-help" id="flight-number-help">{method === 'ticket'
+                ? '자동으로 채워진 값을 확인하고, 비어 있거나 잘못 읽힌 항목을 수정하세요.'
+                : '예약 내역이나 항공권에 표시된 편명을 그대로 입력하세요.'}</p>
+            </div>
             <div className="flight-search-actions">
-              <button className="button" type="submit" disabled={loading || method === 'ticket'}>
+              <button className="button" type="submit" disabled={loading || reading}>
                 {loading ? '조회 중…' : '항공편 조회'}
               </button>
-              {method === 'ticket' && <p className="field-help">항공권 인식 준비 중</p>}
             </div>
           </div>
           {error && <p className="flight-error" role="alert">{error}</p>}
