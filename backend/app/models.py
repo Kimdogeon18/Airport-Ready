@@ -27,12 +27,16 @@ class User(Base):
     __table_args__ = MYSQL_ARGS
 
     user_id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True, comment="서비스 사용자 번호")
-    google_sub: Mapped[str] = mapped_column(String(255), unique=True, comment="검증된 구글 계정의 고유 sub")
-    email: Mapped[str | None] = mapped_column(String(254), comment="구글 제공 이메일. 표시용, 식별키로 쓰지 않음")
+    auth_provider: Mapped[str] = mapped_column(String(10), default="google", server_default="google",
+                                               comment="로그인 방식 google·kakao. 알림 전달 방식(Gmail·카카오톡)도 이걸로 정한다")
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, comment="검증된 구글 계정의 고유 sub (구글 로그인)")
+    kakao_id: Mapped[str | None] = mapped_column(String(32), unique=True, comment="카카오 회원번호 (카카오 로그인)")
+    email: Mapped[str | None] = mapped_column(String(254), comment="구글이 확인한 이메일. 표시·메일 알림용, 식별키로 쓰지 않음")
     display_name: Mapped[str | None] = mapped_column(String(100), comment="표시 이름")
 
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     trips: Mapped[list["Trip"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    kakao_token: Mapped["KakaoToken | None"] = relationship(back_populates="user", cascade="all, delete-orphan")
 
     def update_profile(self, data: dict) -> None:
         """검증된 구글 토큰의 표시 정보만 갱신한다. sub 로 식별한 사용자를 이메일로 병합하지 않는다."""
@@ -61,6 +65,27 @@ class UserSession(Base):
     def revoke(self, now: datetime) -> None:
         if self.revoked_at is None:
             self.revoked_at = now
+
+
+class KakaoToken(Base):
+    """카카오 로그인 사용자의 카카오 토큰 (kakao_tokens). 카카오톡 '나에게 보내기' 알림에 쓴다.
+
+    토큰은 비밀값이라 화면·로그로 내보내지 않는다. 사용자가 탈퇴하면 같이 지운다.
+    """
+    __tablename__ = "kakao_tokens"
+    __table_args__ = MYSQL_ARGS
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    access_token: Mapped[str] = mapped_column(Text)
+    refresh_token: Mapped[str | None] = mapped_column(Text)
+    access_expires_at: Mapped[datetime] = mapped_column(DateTime, comment="액세스 토큰 만료 (UTC, 보통 6시간)")
+    refresh_expires_at: Mapped[datetime | None] = mapped_column(DateTime, comment="리프레시 토큰 만료 (UTC, 보통 2달)")
+    scopes: Mapped[str | None] = mapped_column(String(255), comment="동의한 항목 (talk_message 가 있어야 카톡 알림 가능)")
+
+    user: Mapped[User] = relationship(back_populates="kakao_token")
+
+    def can_send_talk(self) -> bool:
+        return "talk_message" in (self.scopes or "").split()
 
 
 # ---------------------------------------------------------------- 공항

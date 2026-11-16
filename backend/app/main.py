@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query
 
 from .airport_maps import AIRPORTS, facility_map, incheon_gate_poi
+from .auth import router as auth_router
 from .departure import DepartureRequest, calculate_departure
 from .external.common import ExternalApiError
 from .external.kakao import search_address, search_place
@@ -12,6 +13,7 @@ from .flights import find_flights, flight_key, normalize_flight_number
 from .security import security_status
 
 app = FastAPI(title="Airport Ready API")
+app.include_router(auth_router)
 
 
 @app.get("/api/departure/places")

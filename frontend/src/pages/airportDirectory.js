@@ -22,7 +22,7 @@ const incheonPlaces = {
   T1: [
     { id: 923, name: '우리은행 환전소', location: '3층 일반구역 · 4번 출국장 근처' },
     { id: 916, name: '하나은행 환전소', location: '3층 일반구역 · 2번 출국장 근처' },
-    { id: 80, name: '스타약국', location: '3층 일반구역 · G 체크인 카운터 근처' },
+    { id: 473, name: '흡연실', location: '3층 일반구역 · 6~7번 출입구 근처' },
   ],
   T2: [
     { id: 44, name: '우리은행 환전소', location: '3층 일반구역 · B 체크인 카운터 근처' },

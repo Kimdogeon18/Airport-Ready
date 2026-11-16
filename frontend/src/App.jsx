@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAuth } from './auth/useAuth.js'
 import Icon from './components/Icon.jsx'
 import Home from './pages/Home.jsx'
 import { TripStepLinks } from './components/TripSteps.jsx'
@@ -38,6 +39,7 @@ function readPage() {
 }
 
 export default function App() {
+  const { user } = useAuth()
   const [page, setPage] = useState(readPage)
   const [flightSearch, setFlightSearch] = useState(null)
   const [selectedFlightIndex, setSelectedFlightIndex] = useState(null)
@@ -96,7 +98,7 @@ export default function App() {
             Airport Ready
           </a>
           <a className="login" href="#login" aria-current={page === 'login' ? 'page' : undefined}>
-            로그인
+            {user ? '내 계정' : '로그인'}
           </a>
         </div>
       </header>

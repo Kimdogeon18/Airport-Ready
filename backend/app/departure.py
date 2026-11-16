@@ -91,6 +91,7 @@ def calculate_departure(plan: DepartureRequest) -> dict:
         raise ValueError("이미 출발 예정 시각이 지난 항공편이에요.")
 
     distance = None
+    transit = None
     if plan.travel_minutes is not None:
         travel = plan.travel_minutes
         source = "manual"
@@ -108,6 +109,7 @@ def calculate_departure(plan: DepartureRequest) -> dict:
             except ExternalApiError:
                 raise ValueError("카카오맵에서 대중교통 경로를 가져오지 못했어요. 이동 시간을 직접 입력할 수 있어요.") from None
             source = "kakao_transit"
+            transit = route
         else:
             route = car_route(origin, destination)
             distance = route["distance_km"]
@@ -132,6 +134,7 @@ def calculate_departure(plan: DepartureRequest) -> dict:
         "leave_time_passed": leave_at <= datetime.now(KOREA_TIME),
         "source": source,
         "distance_km": distance,
+        "transit": transit,
         "minutes": {
             "travel": travel,
             "check_in": check_in,

@@ -108,6 +108,11 @@ fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 9px; marg
 details { padding: 12px 0; border-bottom: 1px solid var(--line); }
 details summary { cursor: pointer; }
 .login-fields { display: grid; gap: 10px; }
+.login-fields > button { justify-self: start; }
+.login-providers { display: grid; gap: 12px; justify-items: start; }
+.login-providers .login-kakao { background: #fee500; border-color: #fee500; color: #191919; }
+.login-providers .login-kakao:hover { background: #f2d900; }
+.login-error { color: #a02a24; font-size: 14px; }
 .login-fields .field-help { margin: 0; text-align: center; }
 .panel + .button { margin-top: 14px; }
 .footer { display: flex; justify-content: space-between; gap: 12px; padding: 19px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }

@@ -4,7 +4,13 @@ import Icon from '../components/Icon.jsx'
 import Panel from '../components/Panel.jsx'
 import './DeparturePlan.css'
 
-const airportTasks = { meal: '식사', shopping: '면세점', exchange: '환전', lounge: '라운지' }
+// These durations match the calculation in backend/app/departure.py.
+const airportTasks = [
+  { value: 'meal', label: '식사', minutes: 45 },
+  { value: 'shopping', label: '면세점', minutes: 20 },
+  { value: 'exchange', label: '환전', minutes: 15 },
+  { value: 'lounge', label: '라운지', minutes: 30 },
+]
 const minuteLabels = {
   travel: '이동', check_in: '현장 체크인',
   baggage: '수하물 위탁', tasks: '공항에서 할 일', extra: '추가 여유시간',
@@ -13,6 +19,48 @@ const dateTime = new Intl.DateTimeFormat('ko-KR', {
   month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
   hourCycle: 'h23', timeZone: 'Asia/Seoul',
 })
+const transitModes = { BUS: '버스', SUBWAY: '지하철·철도', WALKING: '도보' }
+const isTransitRide = ({ mode }) => mode === 'BUS' || mode === 'SUBWAY'
+
+function TransitDirections({ route }) {
+  const firstRide = route.steps.findIndex(isTransitRide)
+  return (
+    <section className="departure-transit" aria-labelledby="departure-transit-title">
+      <header>
+        <div>
+          <h3 id="departure-transit-title">공항까지 대중교통 경로</h3>
+          <p className="muted">
+            약 {route.duration_min}분{route.transfers != null && (' · 환승 ' + route.transfers + '회')}
+          </p>
+        </div>
+        {route.map_url && (
+          <a className="button secondary" href={route.map_url} target="_blank" rel="noreferrer">카카오맵에서 보기</a>
+        )}
+      </header>
+      {route.steps.length > 0 && (
+        <ol className="departure-transit-steps">
+          {route.steps.map((step, index) => {
+            const ride = isTransitRide(step)
+            const transfer = ride && index > firstRide
+            const hasStops = ride && step.board_at && step.exit_at
+            return (
+              <li key={index}>
+                <span className="departure-transit-number" aria-hidden="true">{index + 1}</span>
+                <div>
+                  <strong>{transitModes[step.mode] || '이동'}{step.lines.length > 0 && ' · ' + step.lines.join(' / ')}</strong>
+                  {hasStops ? (
+                    <p>{step.board_at}에서 {transfer ? '환승' : '탑승'} → {step.exit_at}에서 하차</p>
+                  ) : step.guidance && <p>{step.guidance}</p>}
+                </div>
+                {step.minutes != null && <span className="muted">약 {step.minutes}분</span>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
 
 function travelSource(result) {
   if (result.source === 'kakao_transit') return '카카오맵 대중교통 경로 기준. 이른 아침이나 늦은 밤에는 운행시간을 확인하세요.'
@@ -76,6 +124,7 @@ function DepartureResult({ result }) {
         </p>
       )}
       <p className="field-help">항공사의 수속·탑승 마감 시각을 확인하고 필요한 시간은 추가 여유시간에 입력하세요.</p>
+      {result.transit && <TransitDirections route={result.transit} />}
     </section>
   )
 }
@@ -272,7 +321,11 @@ function DepartureForm({ flight, departureDate }) {
           )}
           <label>
             이동수단
-            <select value={transport} onChange={(event) => setTransport(event.target.value)}>
+            <select value={transport} onChange={(event) => {
+              setTransport(event.target.value)
+              setManual(false)
+              setTravelMinutes('')
+            }}>
               <option value="car">자가용</option>
               <option value="transit">대중교통</option>
               <option value="taxi">택시</option>
@@ -286,26 +339,51 @@ function DepartureForm({ flight, departureDate }) {
       <dialog className="departure-dialog" ref={optionsDialog} aria-labelledby="departure-dialog-title" onCancel={(event) => {
         if (calculating) event.preventDefault()
       }}>
-        <h2 id="departure-dialog-title" tabIndex={-1} autoFocus>공항에서 보낼 시간 설정</h2>
+        <header className="departure-dialog-header">
+          <span className="icon-wrap"><Icon name="clock" /></span>
+          <div>
+            <h2 id="departure-dialog-title" tabIndex={-1} autoFocus>공항에서 보낼 시간 설정</h2>
+            <p>예정된 일과 여유시간을 선택하면 권장 출발시간에 반영돼요.</p>
+          </div>
+        </header>
         <form onSubmit={calculate}>
           <fieldset className="departure-options-content" disabled={calculating}>
-            <fieldset>
+            <fieldset className="departure-option-group">
               <legend>탑승 준비</legend>
-              <label className="option"><input type="checkbox" name="bag" /> 위탁 수하물 있음</label>
-              <label className="option"><input type="checkbox" name="check-in" /> 온라인 체크인 완료</label>
+              <label className="option">
+                <input type="checkbox" name="bag" />
+                <span>위탁 수하물 있음</span>
+                <span className="departure-option-detail">+15분</span>
+              </label>
+              <label className="option">
+                <input type="checkbox" name="check-in" />
+                <span>온라인 체크인 완료</span>
+                <span className="departure-option-detail">현장 체크인 15분 제외</span>
+              </label>
               {flight.departure_airport === 'ICN' && (
-                <label className="option"><input type="checkbox" name="smart-pass" /> 스마트패스에 탑승권 등록 완료</label>
+                <label className="option">
+                  <input type="checkbox" name="smart-pass" />
+                  <span>스마트패스에 탑승권 등록 완료</span>
+                  <span className="departure-option-detail">전용라인 안내</span>
+                </label>
               )}
             </fieldset>
-            <fieldset>
+            <fieldset className="departure-option-group">
               <legend>공항에서 할 일</legend>
               <div className="airport-tasks">
-                {Object.entries(airportTasks).map(([key, label]) => (
-                    <label className="option" key={key}><input type="checkbox" name="task" value={key} /> {label}</label>
+                {airportTasks.map(({ value, label, minutes }) => (
+                  <label className="option" key={value}>
+                    <input type="checkbox" name="task" value={value} />
+                    <span>{label}</span>
+                    <span className="departure-option-detail">+{minutes}분</span>
+                  </label>
                 ))}
               </div>
             </fieldset>
-            <label>추가 여유시간 (분)<input name="extra" type="number" min="0" max="360" /></label>
+            <label className="departure-extra">
+              <span>추가 여유시간 (분)</span>
+              <input name="extra" type="number" min="0" max="360" placeholder="0" />
+            </label>
           </fieldset>
           {error && <p className="field-help" role="alert">{error}</p>}
           <div className="departure-dialog-actions">
