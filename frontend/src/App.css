@@ -123,3 +123,7 @@ details summary { cursor: pointer; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .panel { padding: 18px; }
 }
+
+/* 로그인 (담당: 이윤성) */
+.login-fields .kakao-login { background: #FEE500; border-color: #FEE500; color: #191919; text-align: center; text-decoration: none; }
+.login-fields .kakao-login:hover { background: #f5dc00; }
