@@ -10,7 +10,7 @@ function partyRowKey([row, , , deck = 1]) {
   return `${deck}:${row}`;
 }
 
-function partyBlocks(layout, cabinClass, maxSize) {
+function partyBlocks(layout, cabinClass, maxSize, includeDesignated = false) {
   const blocks = Array.from({ length: maxSize + 1 }, () => []);
   for (const row of layout.rows) {
     const [number, cls, groups] = row;
@@ -21,7 +21,8 @@ function partyBlocks(layout, cabinClass, maxSize) {
         for (let end = start; end < letters.length && ids.length < maxSize; end++) {
           const id = number + letters[end];
           // A gap or a seat with an unverified restriction ends this block.
-          if (letters[end] === "." || layout.seats[id]?.[2] !== 0) break;
+          const restrictions = layout.seats[id]?.[2];
+          if (letters[end] === "." || restrictions == null || (restrictions & (includeDesignated ? 4 : 15))) break;
           ids.push(id);
           blocks[ids.length].push({ row: { joinKey: partyRowKey(row) }, group, start, end, ids: [...ids] });
         }
@@ -82,43 +83,70 @@ function partyOptions(layout, cabinClass, size) {
   });
 }
 
-// Each criterion compares confirmed seats first, then the sum of their
-// measured values. Every candidate seats the same number of passengers.
+// Rank each criterion using only the seats of passengers who requested it.
 const PARTY_PREFERENCES = {
   window: ["창가석", seat => Number(Boolean(seat[1] & 1))],
   aisle: ["통로석", seat => Number(Boolean(seat[1] & 2))],
   legroom: ["엑스트라 레그룸 표시", seat => Number(Boolean(seat[1] & 8))],
   exit: ["예상 하차 문에 가까움 (1.5열 이내)", seat => seat[6] == null ? null : -seat[6]],
-  lavNear: ["화장실에 가까움 (1.5열 이내)", seat => seat[1] & 512 || seat[5] == null ? null : -seat[5]],
-  lavFar: ["화장실에서 멂 (5.5열 이상)", seat => seat[1] & 512 ? null : seat[5]],
+  bassinet: ["요람 앞 좌석", seat => Number(Boolean(seat[1] & 64))],
+  pet: ["반려동물 지정 좌석", seat => Number(Boolean(seat[2] & 1))],
+  exitRow: ["비상구열 (이용 조건을 확인한 승객만 선택)", seat => Number(Boolean(seat[1] & 32))],
+  front: ["프론트 존", seat => Number(Boolean(seat[1] & 16))],
+  accessible: ["장애인 지정 좌석", seat => Number(Boolean(seat[2] & 2))],
+  bulkhead: ["벽 바로 뒤 좌석", seat => Number(Boolean(seat[1] & 256))],
 };
 
-// Match the viewer's existing proximity scale: 80+ is close, 0 is far.
-const PARTY_MINIMUM = { window: 1, aisle: 1, legroom: 1, exit: -1.5, lavNear: -1.5, lavFar: 5.5 };
+// Match the viewer's existing proximity scale: 80+ is close.
+// Criteria without a minimum can rank seats but cannot exclude them.
+const PARTY_MINIMUM = { window: 1, aisle: 1, legroom: 1, exit: -1.5,
+  bassinet: 1, pet: 1, exitRow: 1, front: 1, accessible: 1, bulkhead: 1 };
 
-function partyBlocksForPreferences(layout, blocks, preferences) {
-  return blocks.map(pool => pool.filter(block => block.ids.every(id =>
-    preferences.every(key => {
-      const value = PARTY_PREFERENCES[key][1](layout.seats[id]);
-      return value != null && value >= PARTY_MINIMUM[key];
-    }))));
+function partySeatMatches(seat, key) {
+  const value = PARTY_PREFERENCES[key][1](seat);
+  return value != null && value >= (PARTY_MINIMUM[key] ?? -Infinity);
 }
 
-function rankParty(layout, blocks, pattern, sameRow, priorities) {
+function rankParty(layout, blocks, pattern, sameRow, priorities, passengers) {
   const zero = priorities.flatMap(() => [0, 0]);
   const add = (a, b) => a.map((v, i) => v + b[i]);
   const compare = (a, b) => {
     const i = a.findIndex((v, j) => v !== b[j]);
     return i < 0 ? 0 : a[i] - b[i];
   };
-  const pools = blocks.map(pool => pool.map(block => ({
-    ...block,
-    value: priorities.flatMap(key => {
-      const read = PARTY_PREFERENCES[key][1];
-      const values = block.ids.map(id => read(layout.seats[id])).filter(value => value != null);
-      return [values.length, values.reduce((sum, value) => sum + value, 0)];
-    }),
-  })).sort((a, b) => compare(b.value, a.value)));
+  const seats = new Map();
+  for (const block of blocks[1]) {
+    const id = block.ids[0];
+    const seat = layout.seats[id];
+    seats.set(id, passengers.flatMap((keys, person) => {
+      const allowed = (keys.includes("pet") ? 1 : 0) | (keys.includes("accessible") ? 2 : 0) |
+        (keys.includes("exitRow") ? 8 : 0);
+      if ((seat[2] & ~allowed) || !keys.every(key => !(key in PARTY_MINIMUM) || partySeatMatches(seat, key))) return [];
+      const value = priorities.flatMap(key => {
+        const measured = keys.includes(key) ? PARTY_PREFERENCES[key][1](seat) : null;
+        return measured == null ? [0, 0] : [1, measured];
+      });
+      return [{ person, value }];
+    }));
+  }
+  if (passengers.some((_, person) => ![...seats.values()].some(list => list.some(x => x.person === person)))) return null;
+  const pools = blocks.map(pool => pool.flatMap(block => {
+    // Keep the best assignment for each set of passengers in this block.
+    const variants = new Map();
+    function assign(people, mask, value) {
+      if (people.length === block.ids.length) {
+        if (!variants.has(mask) || compare(value, variants.get(mask).value) > 0) {
+          variants.set(mask, { ...block, people, mask, value });
+        }
+        return;
+      }
+      for (const { person, value: seatValue } of seats.get(block.ids[people.length])) {
+        if (!(mask & (1 << person))) assign([...people, person], mask | (1 << person), add(value, seatValue));
+      }
+    }
+    assign([], 0, zero);
+    return [...variants.values()];
+  }).sort((a, b) => compare(b.value, a.value)));
   if (pattern.some(size => !pools[size].length)) return null;
   function search(sizes, fixed = [], target = null) {
     const upper = [zero];
@@ -126,7 +154,7 @@ function rankParty(layout, blocks, pattern, sameRow, priorities) {
       upper.unshift(add(pools[sizes[i]][0].value, upper[0]));
     }
     let best = null;
-    function visit(depth, selected, value) {
+    function visit(depth, selected, value, used) {
       const bound = add(value, upper[depth]);
       if (target && compare(bound, target) < 0) return;
       if (best && compare(bound, best.value) <= 0) return;
@@ -135,14 +163,19 @@ function rankParty(layout, blocks, pattern, sameRow, priorities) {
         return;
       }
       for (const block of pools[sizes[depth]]) {
+        const nextValue = add(value, block.value);
+        const nextBound = add(nextValue, upper[depth + 1]);
+        if ((target && compare(nextBound, target) < 0) ||
+            (best && compare(nextBound, best.value) <= 0)) break;
+        if (block.mask & used) continue;
         if (sameRow && selected.length && block.row.joinKey !== selected[0].row.joinKey) continue;
         if (selected.some(other => other.row.joinKey === block.row.joinKey && other.group === block.group &&
             other.end + 1 >= block.start && block.end + 1 >= other.start)) continue;
-        visit(depth + 1, [...selected, block], add(value, block.value));
+        visit(depth + 1, [...selected, block], nextValue, used | block.mask);
         if (target && best) return;
       }
     }
-    visit(0, fixed, fixed.reduce((sum, block) => add(sum, block.value), zero));
+    visit(0, fixed, fixed.reduce((sum, block) => add(sum, block.value), zero), fixed[0]?.mask ?? 0);
     return best;
   }
   const best = search(pattern);
