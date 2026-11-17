@@ -218,14 +218,14 @@ const ZONES = ["front", "middle", "back"];
 const LABEL = {
   window: "창가", aisle: "복도", middle: "가운데", extra_legroom: "엑스트라 레그룸", front_preferred: "전방 선호좌석",
   exit_row: "비상구 열", bassinet: "유아용 요람", first_rows_of_aircraft: "기체 앞쪽 5열",
-  lav: "화장실 가까움(80점↑)", exit: "출입문 가까움(80점↑)", bulkhead: "벽 바로 뒤 좌석", extra_legroom_label: "",
+  lav: "화장실 가까움(80점↑)", exit: "출입문 가까움(80점↑)", quiet: "엔진 소음 적음(80점↑)", loud: "엔진 소음 큼(30점↓)", bulkhead: "벽 바로 뒤 좌석", extra_legroom_label: "",
   pet_designated: "반려동물 지정", disabled_designated: "장애인 지정", restricted_seat: "이용제한석",
   exit_row_requirements: "비상구 좌석 조건",
 };
 const CLASS = { F: "일등석", C: "비즈니스석", V: "프리미엄석", Y: "일반석" };
 const ZONE_LABEL = { front: "앞쪽", middle: "중간", back: "뒤쪽" };
 const HIGHLIGHTS = [
-  ["none", "강조 없음"], ["s:lav"], ["s:exit"], ["t:bassinet"], ["r:disabled_designated"], ["t:bulkhead"],
+  ["none", "강조 없음"], ["s:lav"], ["s:exit"], ["s:quiet"], ["s:loud"], ["t:bassinet"], ["r:disabled_designated"], ["t:bulkhead"],
   ["t:extra_legroom", "엑스트라 레그룸(항공사 지정)"], ["t:front_preferred"], ["t:exit_row"], ["r:pet_designated"], ["r:restricted_seat"],
 ];
 const FAC = { lavatory: ["화장실", "lav"], lavatory_accessible: ["장애인 화장실", "lav"], galley: ["갤리", "gal"],
@@ -243,12 +243,15 @@ function decode(seat) {
   TRAITS.forEach((n, i) => (traits[n] = Boolean(t & (1 << i))));
   RESTRICTIONS.forEach((n, i) => { if (r & (1 << i)) restrictions[n] = true; });
   return { zone: ZONES[z], traits, restrictions: Object.keys(restrictions).length ? restrictions : null,
-    lavScore: seat[3], exitScore: seat[4], lavRows: seat[5], exitRows: seat[6] };
+    lavScore: seat[3], exitScore: seat[4], lavRows: seat[5], exitRows: seat[6], quietScore: seat[7], engineRows: seat[8] };
 }
 function matches(seat, hl) {
   if (hl === "none" || !seat) return false;
   const [kind, name] = hl.split(":");
-  if (kind === "s") return (name === "lav" ? seat[3] : seat[4]) >= 80;
+  if (kind === "s") {
+    if (name === "loud") return seat[7] != null && seat[7] <= 30;
+    return ({ lav: seat[3], exit: seat[4], quiet: seat[7] }[name] ?? -1) >= 80;
+  }
   const bits = kind === "t" ? seat[1] : seat[2];
   const list = kind === "t" ? TRAITS : RESTRICTIONS;
   return Boolean(bits & (1 << list.indexOf(name)));
@@ -361,7 +364,10 @@ function renderDetail(l) {
   const target = cls === "Y" || cls === "V";
   const score = (v, rows) => !target ? `<span class="no">점수 대상 아님 (${CLASS[cls]})</span>` : v == null ? "정보 없음" : `<b>${v}점</b> <span class="no">(${rows}열 거리)</span>`;
   const lavNote = target && s.traits.lavatory_may_be_premium ? ` <span class="no">· 비즈니스 앞 화장실 기준 (항공사에 따라 비즈니스 전용일 수 있음)</span>` : "";
+  const engine = !target ? `<span class="no">점수 대상 아님 (${CLASS[cls]})</span>` : s.quietScore == null ? "정보 없음"
+    : `<b>${s.quietScore}점</b> <span class="no">(${s.engineRows == null ? "2층 · 엔진과 떨어져 있음" : s.engineRows < 0 ? `엔진보다 ${-s.engineRows}열 앞` : `엔진 옆·뒤 ${s.engineRows}열`}, 높을수록 조용함)</span>`;
   const facts = `<dt>화장실 근접</dt><dd>${score(s.lavScore, s.lavRows)}${lavNote}</dd><dt>출입문 근접</dt><dd>${score(s.exitScore, s.exitRows)}</dd>` +
+    `<dt>엔진 소음</dt><dd>${engine}</dd>` +
     ["bassinet", "bulkhead", "extra_legroom", "front_preferred", "exit_row"]
     .map((n) => `<dt>${LABEL[n]}</dt><dd class="${s.traits[n] ? "yes" : "no"}">${s.traits[n] ? "예" : "아니요"}</dd>`).join("");
   const rest = s.restrictions ? Object.keys(s.restrictions).map((n) => LABEL[n]).join(", ") : "없음";
@@ -369,11 +375,11 @@ function renderDetail(l) {
     seat_number: state.seat,
     zone: s.zone,
     traits: { cabin_class: cls, ...s.traits, zone: s.zone, lavatory_rows: s.lavRows, lavatory_score: s.lavScore,
-              exit_door_rows: s.exitRows, exit_door_score: s.exitScore },
+              exit_door_rows: s.exitRows, exit_door_score: s.exitScore, engine_rows: s.engineRows, engine_quiet_score: s.quietScore },
     restrictions: s.restrictions,
   };
   const src = l.sources ? `<h3>출처</h3><dl class="facts">${[["facilities", "시설 위치"], ["bassinet", "요람"], ["disabled_designated", "장애인석"],
-    ["extra_legroom", "레그룸"], ["front_preferred", "전방 선호"]].map(([k, n]) => `<dt>${n}</dt><dd class="no">${esc(l.sources[k] || "-")}</dd>`).join("")}</dl>` : "";
+    ["extra_legroom", "레그룸"], ["front_preferred", "전방 선호"], ["engine_noise", "엔진 소음"]].map(([k, n]) => `<dt>${n}</dt><dd class="no">${esc(l.sources[k] || "-")}</dd>`).join("")}</dl>` : "";
   $("detail").innerHTML = `
     <div class="seatno"><b>${esc(state.seat)}</b><span>${CLASS[cls]} · ${pos} · ${ZONE_LABEL[s.zone]} 구역</span></div>
     <dl class="facts">${facts}<dt>이용 제한</dt><dd class="${s.restrictions ? "yes" : "no"}">${esc(rest)}</dd></dl>

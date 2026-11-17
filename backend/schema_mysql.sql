@@ -1,4 +1,4 @@
-﻿CREATE TABLE alembic_version (
+CREATE TABLE alembic_version (
     version_num VARCHAR(32) NOT NULL, 
     CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
 );
@@ -11,7 +11,7 @@ CREATE TABLE airports (
     timezone VARCHAR(64) NOT NULL COMMENT '공항 기준 시간대 (예: Asia/Seoul)', 
     map_reference TEXT COMMENT '공항 지도 자료 참조값', 
     PRIMARY KEY (airport_code)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE seat_layouts (
     layout_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -21,7 +21,7 @@ CREATE TABLE seat_layouts (
     source_reference TEXT COMMENT '배치정보 출처', 
     PRIMARY KEY (layout_id), 
     CONSTRAINT uq_seat_layouts_airline_aircraft_version UNIQUE (airline_code, aircraft_type, layout_version)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE users (
     user_id BIGINT NOT NULL COMMENT '서비스 사용자 번호' AUTO_INCREMENT, 
@@ -30,7 +30,7 @@ CREATE TABLE users (
     display_name VARCHAR(100) COMMENT '표시 이름', 
     PRIMARY KEY (user_id), 
     UNIQUE (google_sub)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE airport_facilities (
     facility_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -42,7 +42,7 @@ CREATE TABLE airport_facilities (
     guide_text TEXT, 
     PRIMARY KEY (facility_id), 
     FOREIGN KEY(airport_code) REFERENCES airports (airport_code) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_airport_facilities_airport_code ON airport_facilities (airport_code);
 
@@ -57,7 +57,7 @@ CREATE TABLE airport_rules (
     source_reference TEXT, 
     PRIMARY KEY (rule_id), 
     FOREIGN KEY(airport_code) REFERENCES airports (airport_code) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_airport_rules_airport_code ON airport_rules (airport_code);
 
@@ -71,7 +71,7 @@ CREATE TABLE seats (
     PRIMARY KEY (seat_id), 
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE CASCADE, 
     CONSTRAINT uq_seats_layout_seat_number UNIQUE (layout_id, seat_number)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_seats_layout_id ON seats (layout_id);
 
@@ -95,7 +95,7 @@ CREATE TABLE trips (
     FOREIGN KEY(departure_airport_code) REFERENCES airports (airport_code), 
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE SET NULL, 
     FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_trips_user_id ON trips (user_id);
 
@@ -108,7 +108,7 @@ CREATE TABLE user_sessions (
     PRIMARY KEY (session_id), 
     FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE, 
     UNIQUE (token_hash)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_user_sessions_user_id ON user_sessions (user_id);
 
@@ -124,7 +124,7 @@ CREATE TABLE notification_settings (
     setting_status VARCHAR(10) NOT NULL COMMENT 'active·disabled·expired', 
     PRIMARY KEY (notification_id), 
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_notification_settings_trip_id ON notification_settings (trip_id);
 
@@ -136,7 +136,7 @@ CREATE TABLE seat_preferences (
     PRIMARY KEY (preference_id), 
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE, 
     UNIQUE (trip_id)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE seat_recommendations (
     recommendation_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -148,7 +148,7 @@ CREATE TABLE seat_recommendations (
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE SET NULL, 
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE, 
     UNIQUE (trip_id)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE travel_plans (
     plan_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -168,7 +168,7 @@ CREATE TABLE travel_plans (
     PRIMARY KEY (plan_id), 
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE, 
     UNIQUE (trip_id)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE notification_deliveries (
     delivery_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -180,7 +180,7 @@ CREATE TABLE notification_deliveries (
     PRIMARY KEY (delivery_id), 
     FOREIGN KEY(notification_id) REFERENCES notification_settings (notification_id) ON DELETE CASCADE, 
     CONSTRAINT uq_deliveries_notification_event UNIQUE (notification_id, event_key)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_notification_deliveries_notification_id ON notification_deliveries (notification_id);
 
@@ -193,4 +193,41 @@ ALTER TABLE seat_layouts ADD COLUMN facilities JSON COMMENT '화장실·갤리·
 ALTER TABLE seat_layouts ADD COLUMN data_sources JSON COMMENT '좌석 특성 항목별 출처';
 
 UPDATE alembic_version SET version_num='53bba0e43de9' WHERE alembic_version.version_num = '841c88cd60d9';
+
+-- Running upgrade 53bba0e43de9 -> a50b0cbb7566
+
+CREATE TABLE kakao_tokens (
+    user_id BIGINT NOT NULL, 
+    access_token TEXT NOT NULL, 
+    refresh_token TEXT, 
+    access_expires_at DATETIME NOT NULL COMMENT '액세스 토큰 만료 (UTC, 보통 6시간)', 
+    refresh_expires_at DATETIME COMMENT '리프레시 토큰 만료 (UTC, 보통 2달)', 
+    scopes VARCHAR(255) COMMENT '동의한 항목 (talk_message 가 있어야 카톡 알림 가능)', 
+    PRIMARY KEY (user_id), 
+    FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
+)CHARSET=utf8mb4 ENGINE=InnoDB;
+
+ALTER TABLE seats MODIFY traits JSON NOT NULL COMMENT '창가·통로·레그룸·비상구 열·요람, 화장실/출입문까지 거리(열)와 근접 점수(0~100)';
+
+ALTER TABLE users ADD COLUMN auth_provider VARCHAR(10) NOT NULL COMMENT '로그인 방식 google·kakao. 알림 전달 방식(Gmail·카카오톡)도 이걸로 정한다' DEFAULT 'google';
+
+ALTER TABLE users ADD COLUMN kakao_id VARCHAR(32) COMMENT '카카오 회원번호 (카카오 로그인)';
+
+ALTER TABLE users MODIFY google_sub VARCHAR(255) NULL COMMENT '검증된 구글 계정의 고유 sub (구글 로그인)';
+
+ALTER TABLE users MODIFY email VARCHAR(254) NULL COMMENT '구글이 확인한 이메일. 표시·메일 알림용, 식별키로 쓰지 않음';
+
+ALTER TABLE users ADD CONSTRAINT uq_users_kakao_id UNIQUE (kakao_id);
+
+UPDATE alembic_version SET version_num='a50b0cbb7566' WHERE alembic_version.version_num = '53bba0e43de9';
+
+-- Running upgrade a50b0cbb7566 -> 12cc3c61cd14
+
+ALTER TABLE seat_layouts ADD COLUMN display_name VARCHAR(60) COMMENT '화면 표시 이름 (예: 787-9 (278석))';
+
+ALTER TABLE seat_layouts ADD COLUMN cabin_rows JSON COMMENT '좌석맵 그리기용 열 구조 [{row, cabin_class, groups, deck}] (groups: 통로로 나뉜 좌석 묶음, ''.'' 은 빈 자리)';
+
+ALTER TABLE seat_layouts ADD COLUMN engine_position FLOAT COMMENT '1층 열 순번 기준 엔진(날개) 위치 근사값';
+
+UPDATE alembic_version SET version_num='12cc3c61cd14' WHERE alembic_version.version_num = 'a50b0cbb7566';
 
