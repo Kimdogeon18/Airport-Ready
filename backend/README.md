@@ -139,6 +139,13 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 - 한 번에 확인: `python scripts/run_auth_demo.py` → http://localhost:8000/auth-demo (구글·카카오 로그인, 테스트 알림 버튼)
 - 테스트: `python -m pytest tests -q` (23개, 외부 서버 없이)
 
+## 내 항공편 저장 (`app/trips.py`)
+
+- `POST /api/trips` — 항공편 조회 결과를 내 계정에 저장 (같은 편명·출발일이면 갱신). 출발 시각(현지)은 출발 공항 시간대로 UTC 로 바꿔 `trips.departure_at` 에 저장
+- `GET /api/trips` · `DELETE /api/trips/{id}` — 내 항공편 목록 · 삭제(걸린 알림도 삭제)
+- 알림은 저장한 항공편에 건다. 받은 알림 목록: `GET /api/notifications/deliveries`
+- 화면: 항공편 조회 결과의 "내 항공편으로 저장" → 여행 알림 설정(#alerts) → 받은 알림(#inbox)
+
 ## 좌석맵 API (`app/seatmap.py`)
 
 - `GET /api/seat-layouts?airline=&aircraft=` — 배치 목록, `GET /api/seat-layouts/{id}` — 좌석맵 그리기용 전부(열 구조·시설·좌석 특성)

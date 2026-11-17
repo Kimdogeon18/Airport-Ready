@@ -15,6 +15,7 @@ from app.auth import router as auth_router  # noqa: E402
 from app.auth import service  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.notify.router import router as notify_router  # noqa: E402
+from app.trips import router as trips_router  # noqa: E402
 
 FAKE_GOOGLE = {
     "good-token": {"iss": "https://accounts.google.com", "sub": "1001", "email": "a@example.com",
@@ -43,6 +44,7 @@ def client(monkeypatch):
     app = FastAPI()
     app.include_router(auth_router)
     app.include_router(notify_router)
+    app.include_router(trips_router)
 
     def db_override():
         db = Local()

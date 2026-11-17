@@ -5,7 +5,7 @@ Airport Ready 데이터 모델 (중간보고서 Ⅱ-2.3.2 테이블 목록, Ⅲ-
 - DATETIME 컬럼은 모두 UTC 기준으로 저장한다 (MySQL DATETIME 은 시간대를 담지 않음).
 - 화면에 보여줄 때는 airports.timezone 으로 현지 시각으로 바꾼다.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     JSON, BigInteger, Boolean, CHAR, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint,
@@ -351,6 +351,8 @@ class NotificationDelivery(Base):
     message_content: Mapped[dict] = mapped_column(JSON, comment="알림 제목·본문·화면 연결정보")
     delivery_status: Mapped[str] = mapped_column(String(20), comment="pending·sent·failed·unknown")
     result_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), comment="발송 시도 시각 (UTC)")
 
     setting: Mapped[NotificationSetting] = relationship(back_populates="deliveries")
 
