@@ -194,6 +194,9 @@ a { color: inherit; }
 .party-mini > span { display: inline-flex; gap: 2px; }
 .party-mini b { font: inherit; font-size: .75rem; min-width: 1.25em; text-align: center; border: 1px solid var(--line); border-radius: 3px; opacity: .55; }
 .party-mini .chosen { background: #ffc400; color: #231900; opacity: 1; }
+.preference-limit { color: var(--muted); font-size: .8rem; }
+.party-alternatives { display: grid; gap: 8px; margin: 10px 0; }
+.party-alternatives label { display: flex; align-items: flex-start; gap: 8px; }
 #party-status { font-size: .86rem; margin: 8px 0; }
 </style>
 
@@ -260,8 +263,8 @@ const FAC = { lavatory: ["화장실", "lav"], lavatory_accessible: ["장애인 �
 
 const D = window.SEAT_DATA;
 const byId = Object.fromEntries(D.layouts.map((l) => [l.id, l]));
-const state = { id: null, seat: null, hl: "none", size: 1, cabinClass: "Y", pattern: null, sameRow: false, party: null,
-  chosen: null, preferences: [], recipients: {}, order: [], showingResult: false };
+const state = { id: null, seat: null, hl: "party", size: 1, cabinClass: "Y", pattern: null, sameRow: false, splitDecks: false, party: null,
+  chosen: null, preferences: [], recipients: {}, order: [], showingResult: false, alternative: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -338,7 +341,10 @@ function seatSymbol([key, , , path]) {
 
 function renderChips(l) {
   const seats = Object.values(l.seats);
-  $("chips").innerHTML = HIGHLIGHTS.map(([key, label]) => {
+  const partyChip = state.party
+    ? `<button class="chip" data-hl="party" aria-pressed="${state.hl === "party"}">${state.showingResult ? "추천 결과 강조" : "배치 후보 강조"}</button>`
+    : "";
+  $("chips").innerHTML = partyChip + HIGHLIGHTS.map(([key, label]) => {
     const name = key.split(":")[1];
     const n = key === "none" ? "" : `<span class="n">${seats.filter((s) => matches(s, key)).length}</span>`;
     return `<button class="chip" data-hl="${key}" aria-pressed="${state.hl === key}">${label || LABEL[name]}${n}</button>`;
@@ -363,6 +369,8 @@ function renderCabin(l) {
   let html = `<div class="nose">▲ 기수</div><div class="fuselage">`;
   let prevClass = null, prevDeck = null;
   const facs = l.facilities || [];
+  const partyHighlight = state.hl === "party" ? state.party : null;
+  const hasHighlight = Boolean(partyHighlight) || (state.hl !== "party" && state.hl !== "none");
   // 2층 기체는 1층을 먼저 다 그리고 2층을 따로 그린다 (열 번호가 섞여 있어 번호순으로 그리면 층이 뒤섞인다)
   const twoDecks = l.rows.some((r) => r[3] === 2);
   const rows = [...l.rows].sort((a, b) => (a[3] || 1) - (b[3] || 1) || a[0] - b[0]);
@@ -386,9 +394,9 @@ function renderCabin(l) {
       // '.' 은 배치도 이미지에서 확인한 빈 자리(화장실·벽 등)
       if (x === ".") return `<span class="seat gap" data-c="${cls}" aria-hidden="true"></span>`;
       const id = row + x, s = l.seats[id];
-      const hit = state.party ? state.party.eligible.has(id) : matches(s, state.hl);
-      const cls2 = state.party || state.hl !== "none" ? (hit ? "hit" : "dim") : "";
-      const restrictions = state.party && cls === state.cabinClass && s?.[2]
+      const hit = partyHighlight ? partyHighlight.eligible.has(id) : hasHighlight && matches(s, state.hl);
+      const cls2 = hasHighlight ? (hit ? "hit" : "dim") : "";
+      const restrictions = partyHighlight && cls === state.cabinClass && s?.[2]
         ? RESTRICTIONS.filter((_, i) => s[2] & (1 << i)).map(key => LABEL[key]).join(", ") : "";
       const hint = restrictions ? `${hit ? "이용 조건 확인" : "현재 추천 제외"} · ${restrictions}` : "";
       const symbols = SEAT_SYMBOLS.filter(([, field, mask]) => s?.[field] & mask);
@@ -404,7 +412,7 @@ function renderCabin(l) {
 
 function renderDetail(l) {
   const raw = l.seats[state.seat];
-  if (!raw) { $("detail").innerHTML = `<p class="note">좌석을 누르면 DB에 들어갈 값이 여기에 보여요.</p>`; return; }
+  if (!raw) { $("detail").innerHTML = `<p class="note">도면에서 좌석을 누르면 상세 정보가 나와요.</p>`; return; }
   const s = decode(raw);
   const cls = l.rows.find((r) => [...r[2].join("")].includes(state.seat.replace(/^\d+/, "")) && String(r[0]) === state.seat.match(/^\d+/)[0])[1];
   const pos = s.traits.window && s.traits.aisle ? "창가 · 복도" : s.traits.window ? "창가" : s.traits.aisle ? "복도" : "가운데";
@@ -449,17 +457,16 @@ function renderDetail(l) {
 function renderParty(l) {
   const classes = ["Y", "V"].filter(cls => l.rows.some(row => row[1] === cls));
   if (!classes.includes(state.cabinClass)) state.cabinClass = classes[0];
-  const options = partyOptions(l, state.cabinClass, state.size);
+  const decks = new Set(l.rows.filter(row => row[1] === state.cabinClass).map(row => row[3] ?? 1));
+  const options = partyOptions(l, state.cabinClass, state.size, !state.splitDecks);
   if (!options.some(o => o.key === state.pattern)) {
     state.pattern = state.size === 1 ? options[0]?.key : null;
-    state.sameRow = false;
   }
   const chosen = options.find(o => o.key === state.pattern);
   state.chosen = chosen;
-  const sameRow = chosen?.pattern.length > 1 ? partyMatch(chosen.blocks, chosen.pattern, true) : null;
-  if (!sameRow) state.sameRow = false;
-  state.candidates = state.sameRow ? sameRow : chosen?.match;
-  state.party = state.candidates;
+  const splitPattern = chosen?.pattern.length > 1;
+  const sameRow = splitPattern ? partyMatch(chosen.blocks, chosen.pattern, { sameRow: true }) : chosen?.match;
+  state.party = state.sameRow ? sameRow : chosen?.match;
   const preview = match => {
     const ids = new Set(match.example.flatMap(block => block.ids));
     const keys = new Set(match.example.map(block => block.row.joinKey));
@@ -470,54 +477,108 @@ function renderParty(l) {
   $("party").innerHTML = `<div class="party-controls">
     <label>몇 분이 탑승하시나요? <select id="party-size">${[1,2,3,4].map(n => `<option value="${n}" ${n === state.size ? "selected" : ""}>${n}명</option>`).join("")}</select></label>
     <label>좌석 등급 <select id="party-class">${classes.map(c => `<option value="${c}" ${c === state.cabinClass ? "selected" : ""}>${CLASS[c]}</option>`).join("")}</select></label>
-    ${sameRow ? `<label><input id="party-same" type="checkbox" ${state.sameRow ? "checked" : ""}>모두 같은 줄</label>` : ""}
+    ${splitPattern ? `<label><input id="party-same" type="checkbox" ${state.sameRow ? "checked" : ""} ${!sameRow && !state.sameRow ? "disabled" : ""}>모두 같은 줄</label>` : ""}
+    ${splitPattern && decks.size > 1 && !state.sameRow ? `<label><input id="party-split-decks" type="checkbox" ${state.splitDecks ? "checked" : ""}>층을 나눠 앉아도 괜찮아요</label>` : ""}
   </div>
+  ${splitPattern && !sameRow ? '<p class="preference-limit">이 배치에서는 모두 같은 줄에 앉을 수 없어요.</p>' : ""}
   ${state.size > 1 && options.length ? `<p>어떻게 나눠 앉으실래요?</p><div class="party-cards">${options.map(o => `
-    <button type="button" class="party-card" data-pattern="${o.key}" aria-pressed="${o.key === state.pattern}">${o.label}${preview(state.sameRow && o === chosen ? sameRow : o.match)}</button>`).join("")}</div>` : ""}
-  <p id="party-status" aria-live="polite">${state.party ? `노란 좌석은 선택한 모양에 포함될 수 있는 자리입니다. 카드의 색칠은 한 조합 예시입니다.` : options.length ? "카드를 고르면 도면에 해당 좌석이 표시됩니다." : "이 등급에서 조건에 맞는 좌석 배치가 없습니다."} 좌석도 기준이며 예약 가능 여부는 확인하지 않습니다.</p>`;
+    <button type="button" class="party-card" data-pattern="${o.key}" aria-pressed="${o.key === state.pattern}">${o.label}${preview(state.sameRow && o === chosen && sameRow ? sameRow : o.match)}</button>`).join("")}</div>` : ""}
+  <p id="party-status" aria-live="polite"></p>`;
+  renderPartyStatus(options.length > 0);
 }
 
-function updateParty(l) {
-  state.hl = "none";
-  state.preferences = []; state.recipients = {}; state.order = []; state.showingResult = false;
-  renderParty(l); renderPreferences(l); renderChips(l); renderCabin(l);
+function renderPartyStatus(hasPatterns = true) {
+  let message;
+  if (state.hl !== "party") {
+    message = state.hl === "none" ? "좌석도 강조를 껐습니다." : "좌석도에 선택한 특성을 강조했습니다.";
+  } else if (state.showingResult) {
+    message = "노란 좌석은 추천 조합에 포함될 수 있는 자리입니다. 실제로 함께 앉을 수 있는 조합은 예시를 확인해 주세요.";
+  } else if (state.party) {
+    message = "노란 좌석은 선택한 배치에 포함될 수 있는 자리입니다.";
+  } else if (state.chosen && state.sameRow) {
+    message = "다른 배치를 고르거나 ‘모두 같은 줄’을 해제해 주세요.";
+  } else {
+    message = hasPatterns ? "배치 카드를 고르면 도면에 후보가 표시됩니다." : "이 등급에서 조건에 맞는 좌석 배치가 없습니다.";
+  }
+  $("party-status").textContent = `${message} 좌석도 기준이며 예약 가능 여부는 확인하지 않습니다.`;
+}
+
+function resetPartyPreferences() {
+  state.preferences = [];
+  state.recipients = {};
+  state.order = [];
+}
+
+function partyLocation() {
+  return { sameRow: state.sameRow, sameDeck: !state.splitDecks };
+}
+
+function updateParty(l = byId[state.id], { alternative = null, highlight = "party" } = {}) {
+  if (state.showingResult || highlight === "none") state.seat = null;
+  state.hl = highlight;
+  state.showingResult = false;
+  state.alternative = alternative;
+  renderParty(l);
+  if (!state.party?.eligible.has(state.seat)) state.seat = null;
+  renderPreferences(l);
+  renderChips(l);
+  renderCabin(l);
+  renderDetail(l);
 }
 
 function renderPreferences(l) {
   const panel = $("party-preferences");
   if (!state.chosen || !state.party) { panel.innerHTML = ""; return; }
+  const blocks = partyBlocks(l, state.cabinClass, state.size, true);
   const classSeats = l.rows.filter(row => row[1] === state.cabinClass)
     .flatMap(([row, , groups]) => [...groups.join("")].map(letter => l.seats[row + letter]))
     .filter(seat => seat && !(seat[2] & 4));
   const options = Object.entries(PARTY_PREFERENCES).filter(([key]) =>
     classSeats.some(seat => partySeatMatches(seat, key)));
+  const fixedRequests = Array.from({ length: state.size }, (_, person) =>
+    state.preferences.filter(key => FIXED_PARTY_PREFERENCES.has(key) && state.recipients[key].includes(person)));
+  const unavailable = new Set(options.filter(([key]) => {
+    const recipients = state.recipients[key];
+    const groups = recipients?.length ? [recipients] : fixedRequests.map((_, person) => [person]);
+    return !groups.some(people => {
+      const requested = fixedRequests.map((keys, person) => people.includes(person) && !keys.includes(key)
+        ? [...keys, key] : keys);
+      return matchPartyPassengers(l, blocks, state.chosen.pattern, requested, partyLocation(), true);
+    });
+  }).map(([key]) => key));
   const left = state.preferences.filter(key => !state.order.includes(key));
   panel.innerHTML = `<p><strong>더 필요한 조건이 있나요?</strong> 여러 개 선택할 수 있어요.</p>
     <div class="party-controls">${options.map(([key, [label]]) => `<label>
       <input type="checkbox" data-pref="${key}" ${state.preferences.includes(key) ? "checked" : ""}>
-      ${label}</label>`).join("")}</div>
+      ${label}${unavailable.has(key) ? '<small class="preference-limit">현재 배치에서 충족 어려움</small>' : ""}</label>`).join("")}</div>
     ${state.size > 1 && state.preferences.length ? `<p><strong>어느 분에게 필요한 조건인가요?</strong> 조건마다 여러 명을 고를 수 있어요.</p>
       ${state.preferences.map(key => `<fieldset><legend>${PARTY_PREFERENCES[key][0]}</legend><div class="party-controls">
         ${Array.from({ length: state.size }, (_, person) => `<label>
           <input type="checkbox" data-recipient="${key}" value="${person}" ${state.recipients[key].includes(person) ? "checked" : ""}>
           승객 ${person + 1}</label>`).join("")}</div></fieldset>`).join("")}` : ""}
-    ${state.preferences.length > 1 ? `<p><strong>어떤 조건을 먼저 볼까요?</strong> 중요한 순서대로 골라주세요.</p>
+    ${state.preferences.length > 1 ? `<p><strong>조건이 충돌하면 무엇을 우선할까요?</strong> 중요한 순서대로 골라주세요.</p>
       ${state.order.length ? `<ol>${state.order.map(key => `<li>${PARTY_PREFERENCES[key][0]}</li>`).join("")}</ol>` : ""}
       <div class="party-controls">${left.map(key => `<button type="button" class="party-card" data-priority="${key}">${PARTY_PREFERENCES[key][0]}</button>`).join("")}
       <button type="button" id="party-reorder" class="party-card" ${state.order.length ? "" : "disabled"}>순서 다시 정하기</button></div>` : ""}
-    <p>승객별 필수 조건을 충족한 조합을 우선순위로 비교합니다.</p>
+    <p>먼저 모든 조건을 만족하는 조합을 찾아요. 조건이 충돌하면 우선순위에 따라 가능한 대안을 보여드려요.</p>
     <button type="button" id="party-result" class="party-card" ${(state.preferences.length > 1 && left.length) || state.preferences.some(key => !state.recipients[key].length) ? "disabled" : ""}>${state.preferences.length ? "추천 조합 보기" : "이대로 볼래요"}</button>
     <button type="button" id="party-back" class="party-card" ${state.showingResult ? "" : "hidden"}>전체 후보 다시 보기</button>
-    <p id="party-result-text" aria-live="polite" tabindex="-1"></p>`;
+    <p id="party-result-text" aria-live="polite" tabindex="-1"></p>
+    ${state.alternative ? renderPartyAlternatives(state.alternative) : ""}`;
 }
 
 $("party-preferences").addEventListener("change", e => {
+  if (e.target.name === "party-alternative" && state.alternative) {
+    state.alternative.selected = Number(e.target.value);
+    $("party-accept").disabled = false;
+    return;
+  }
   const recipient = e.target.dataset.recipient;
   if (recipient) {
     const person = Number(e.target.value);
     const others = state.recipients[recipient].filter(item => item !== person);
     state.recipients[recipient] = e.target.checked ? [...others, person] : others;
-    restorePartyCandidates();
+    updateParty();
     $("party-preferences").querySelector(`[data-recipient="${recipient}"][value="${person}"]`)?.focus();
     return;
   }
@@ -528,14 +589,71 @@ $("party-preferences").addEventListener("change", e => {
   if (e.target.checked) state.recipients[key] = state.size === 1 ? [0] : [];
   else delete state.recipients[key];
   state.order = state.order.filter(item => state.preferences.includes(item));
-  restorePartyCandidates();
+  updateParty();
   $("party-preferences").querySelector(`[data-pref="${key}"]`)?.focus();
 });
 
-function restorePartyCandidates() {
-  const l = byId[state.id];
-  state.showingResult = false;
-  renderParty(l); renderPreferences(l); renderCabin(l);
+function describePartyConditions(requests, priorities) {
+  return priorities.flatMap(key => {
+    const people = requests.flatMap((keys, person) => keys.includes(key) ? [`승객 ${person + 1}`] : []);
+    if (!people.length) return [];
+    const label = PARTY_PREFERENCES[key][0];
+    if (state.size === 1) return label;
+    return `${label} (${people.join(", ")})`;
+  }).join(" · ");
+}
+
+function omittedPartyConditions(requested, alternative, priorities) {
+  const omitted = requested.map((keys, person) => keys.filter(key => !alternative[person].includes(key)));
+  return describePartyConditions(omitted, priorities);
+}
+
+function renderPartyAlternatives({ choices, requested, priorities, selected }) {
+  const summaries = choices.map((choice, i) => {
+    const kept = describePartyConditions(choice, priorities);
+    const omitted = omittedPartyConditions(requested, choice, priorities);
+    const summary = `충족 ${esc(kept)}<br>양보 ${esc(omitted)}`;
+    return choices.length === 1 ? `<p>${summary}</p>`
+      : `<label><input type="radio" name="party-alternative" value="${i}" ${i === selected ? "checked" : ""}><span>${summary}</span></label>`;
+  });
+  return `<div class="party-alternatives" role="group" aria-label="추천 대안">${summaries.join("")}</div>
+    <div class="party-controls">
+      <button type="button" id="party-accept" class="party-card" ${selected == null ? "disabled" : ""}>예, 대안 보기</button>
+      <button type="button" id="party-decline" class="party-card">아니요, 조건 다시 고르기</button>
+    </div>`;
+}
+
+function showPartyResult(l, result = null, omitted = "") {
+  state.alternative = null;
+  state.hl = "party";
+  state.showingResult = Boolean(result);
+  if (result) state.party = result;
+  state.seat = state.party.example[0].ids[0];
+  renderPreferences(l);
+  const message = $("party-result-text");
+  if (result) {
+    const mixedDecks = new Set(result.example.map(block => block.row.deck)).size > 1;
+    const groups = result.example.map(block => {
+      const seats = block.ids.map((seat, i) =>
+        state.size === 1 ? seat : `승객 ${block.people[i] + 1} ${seat}`).join(" · ");
+      return mixedDecks ? `${block.row.deck}층 ${seats}` : seats;
+    }).join(" / ");
+    const summary = result.eligible.size > state.size
+      ? `조건에 맞는 조합에 포함된 좌석 ${result.eligible.size}개. 배치 예시 ${groups}.`
+      : `추천 조합 ${groups}.`;
+    message.textContent = omitted.length
+      ? `대안 결과입니다. 이번 추천에서 제외한 조건은 ${omitted}입니다. ${summary}`
+      : summary;
+  } else {
+    message.textContent = "현재 도면에 선택한 배치의 후보를 표시했습니다.";
+  }
+  renderPartyStatus();
+  renderChips(l);
+  renderCabin(l);
+  renderDetail(l);
+  const selectedSeat = $("cabin").querySelector('.seat[aria-pressed="true"]');
+  selectedSeat?.scrollIntoView({ block: "center", inline: "nearest" });
+  selectedSeat?.focus({ preventScroll: true });
 }
 
 $("party-preferences").addEventListener("click", e => {
@@ -546,63 +664,69 @@ $("party-preferences").addEventListener("click", e => {
     ($("party-preferences").querySelector("[data-priority]") || $("party-result")).focus();
   } else if (id === "party-reorder" || id === "party-back") {
     if (id === "party-reorder") state.order = [];
-    restorePartyCandidates();
+    updateParty();
+  } else if (id === "party-accept" && state.alternative) {
+    const { choices, requested, priorities, selected } = state.alternative;
+    if (selected == null) return;
+    const l = byId[state.id];
+    const blocks = partyBlocks(l, state.cabinClass, state.size, true);
+    const result = matchPartyPassengers(l, blocks, state.chosen.pattern, choices[selected], partyLocation());
+    const omitted = omittedPartyConditions(requested, choices[selected], priorities);
+    showPartyResult(l, result, omitted);
+  } else if (id === "party-decline" && state.alternative) {
+    const { requested, choices, selected } = state.alternative;
+    const firstOmitted = requested.flatMap((keys, person) => keys.filter(key =>
+      !choices[selected ?? 0][person].includes(key)))[0];
+    updateParty();
+    $("party-result-text").textContent = "조건을 바꾼 뒤 다시 추천을 받아보세요.";
+    $("party-preferences").querySelector(`[data-pref="${firstOmitted}"]`)?.focus();
   } else if (id === "party-result") {
     const l = byId[state.id];
     const { pattern } = state.chosen;
     const priorities = state.preferences.length > 1 ? state.order : state.preferences;
     if (priorities.length !== state.preferences.length || priorities.some(key => !state.recipients[key].length)) return;
+    if (!priorities.length) {
+      showPartyResult(l);
+      return;
+    }
     const passengers = Array.from({ length: state.size }, (_, person) =>
       priorities.filter(key => state.recipients[key].includes(person)));
     const blocks = partyBlocks(l, state.cabinClass, state.size, true);
-    const result = priorities.length ? rankParty(l, blocks, pattern, state.sameRow, priorities, passengers) : null;
-    if (priorities.length && !result) {
-      restorePartyCandidates();
-      const required = passengers.flatMap((keys, person) => {
-        const labels = keys.filter(key => key in PARTY_MINIMUM).map(key => PARTY_PREFERENCES[key][0]);
-        return labels.length ? [`승객 ${person + 1}: ${labels.join(", ")}`] : [];
-      }).join(" / ");
-      const message = $("party-result-text");
-      message.textContent = `이 배치에서 ${required ? `승객별 필수 조건(${required})을 충족하는 ` : ""}조합이 없어요. 조건이나 앉는 방식을 다시 골라주세요.`;
-      message.focus();
+    const { result, alternatives } = recommendParty(l, blocks, pattern, priorities, passengers, partyLocation());
+    if (result) {
+      showPartyResult(l, result);
       return;
     }
-    state.showingResult = Boolean(result);
-    renderPreferences(l);
-    if (result) {
-      state.party = result;
-      const groups = result.example.map(block => block.ids.map((seat, i) =>
-        state.size === 1 ? seat : `승객 ${block.people[i] + 1} ${seat}`).join(" · ")).join(" / ");
-      const tied = result.eligible.size > state.size;
-      $("party-result-text").textContent = tied
-        ? `동점 후보에 포함된 좌석 ${result.eligible.size}개. 추천 배치 예시 ${groups}.`
-        : `추천 조합 ${groups}. 선택한 조건을 중요도 순서대로 비교한 결과입니다.`;
-      $("party-status").textContent = "노란색은 최상위 후보, 점선은 이용 조건 확인이 필요한 좌석입니다. 좌석을 누르면 상세 정보가 나옵니다. 예약 가능 여부는 확인하지 않습니다.";
-    } else {
-      $("party-result-text").textContent = "현재 도면에 선택한 배치의 후보를 표시했습니다.";
-    }
-    renderCabin(l);
-    const firstHighlighted = $("cabin").querySelector(".seat.hit");
-    firstHighlighted?.scrollIntoView({ block: "center", inline: "nearest" });
-    firstHighlighted?.focus({ preventScroll: true });
+    const alternative = alternatives.length ? {
+      choices: alternatives, requested: passengers, priorities, selected: alternatives.length === 1 ? 0 : null,
+    } : null;
+    updateParty(l, { alternative, highlight: "none" });
+    const message = $("party-result-text");
+    message.textContent = alternative
+      ? `이 배치에서 모든 조건을 충족하는 조합이 없어요. ${alternatives.length > 1 ? "조건을 충족할 승객을 고르면 대안을 볼 수 있어요." : "아래 조건으로 대안을 볼까요?"}`
+      : "이 배치에서 추천할 수 있는 조합이 없어요. 조건이나 앉는 방식을 다시 골라주세요.";
+    message.focus();
   }
 });
 
-function select(id, keepSeat) {
+function select(id) {
   const l = byId[id] || byId["ke-a321neo-neo-182"] || D.layouts[0];
-  if (state.id !== l.id) { state.pattern = null; state.sameRow = false; }
-  state.id = l.id;
-  if (!keepSeat || !l.seats[state.seat]) {
-    state.seat = l.seats["28D"] ? "28D" : Object.keys(l.seats)[0];
+  if (state.id !== l.id) {
+    state.pattern = null;
+    state.sameRow = false;
+    state.splitDecks = false;
+    state.seat = null;
+    resetPartyPreferences();
   }
-  renderList(); renderHead(l); updateParty(l); renderDetail(l);
+  state.id = l.id;
+  renderList(); renderHead(l); updateParty(l);
   try { history.replaceState(null, "", "#" + l.id); } catch (e) {}
 }
 
 document.addEventListener("click", (e) => {
   const card = e.target.closest(".party-card[data-pattern]");
   if (card) {
-    state.pattern = card.dataset.pattern; state.sameRow = false;
+    state.pattern = card.dataset.pattern;
     updateParty(byId[state.id]);
     $("party").querySelector('[aria-pressed="true"]')?.focus();
     return;
@@ -612,10 +736,9 @@ document.addEventListener("click", (e) => {
   const chip = e.target.closest(".chip");
   if (chip) {
     const l = byId[state.id];
-    state.pattern = null; state.sameRow = false;
-    updateParty(l);
-    state.party = null; state.hl = chip.dataset.hl;
-    renderPreferences(l); renderChips(l); renderCabin(l);
+    state.hl = chip.dataset.hl;
+    renderPartyStatus(); renderChips(l); renderCabin(l);
+    $("chips").querySelector('[aria-pressed="true"]')?.focus();
     return;
   }
   const seat = e.target.closest(".seat");
@@ -626,10 +749,13 @@ $("pick").addEventListener("change", (e) => select(e.target.value));
 $("party").addEventListener("change", e => {
   const { id, value, checked } = e.target;
   if (id === "party-same") state.sameRow = checked;
+  if (id === "party-split-decks") state.splitDecks = checked;
   if (id === "party-size" || id === "party-class") {
     if (id === "party-size") state.size = Number(value);
     else state.cabinClass = value;
     state.pattern = null; state.sameRow = false;
+    state.splitDecks = false;
+    resetPartyPreferences();
   }
   updateParty(byId[state.id]);
   $(id)?.focus();
