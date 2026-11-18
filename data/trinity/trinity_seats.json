@@ -10204,7 +10204,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "16A",
@@ -18439,7 +18441,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "15D",
@@ -18517,7 +18521,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "16A",
@@ -19271,7 +19277,9 @@
       "engine_rows": -9.0,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "30C",
@@ -19297,7 +19305,9 @@
       "engine_rows": -9.0,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "30D",
@@ -19427,7 +19437,9 @@
       "engine_rows": -9.0,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "30K",
@@ -19453,7 +19465,9 @@
       "engine_rows": -9.0,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "31A",
