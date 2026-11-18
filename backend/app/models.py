@@ -193,6 +193,23 @@ class Seat(Base):
         return bool(self.traits and self.traits.get(name))
 
 
+class AircraftRegistration(Base):
+    """기체 등록번호 → 좌석 배치 (aircraft_registrations). 같은 기종이라도 배치가 여러 개인 경우를 가려낸다.
+
+    항공사가 공개하지 않는 정보라 공개 자료로 한 대씩 확인해서 data/aircraft_registrations.csv 에 넣고 seed 로 반영한다.
+    """
+    __tablename__ = "aircraft_registrations"
+    __table_args__ = MYSQL_ARGS
+
+    registration: Mapped[str] = mapped_column(String(10), primary_key=True, comment="기체 등록번호 (예: HL8247)")
+    airline_code: Mapped[str] = mapped_column(String(3))
+    layout_id: Mapped[int] = mapped_column(ForeignKey("seat_layouts.layout_id", ondelete="CASCADE"), index=True)
+    source: Mapped[str | None] = mapped_column(Text, comment="확인한 근거 (자료 주소·확인 방법)")
+    verified_on: Mapped[date | None] = mapped_column(Date, comment="확인한 날짜")
+
+    layout: Mapped[SeatLayout] = relationship()
+
+
 # ---------------------------------------------------------------- 여행·항공편
 
 class Trip(Base):
@@ -208,6 +225,7 @@ class Trip(Base):
     departure_airport_code: Mapped[str | None] = mapped_column(ForeignKey("airports.airport_code"))
     airline_code: Mapped[str | None] = mapped_column(String(3))
     aircraft_type: Mapped[str | None] = mapped_column(String(20))
+    aircraft_registration: Mapped[str | None] = mapped_column(String(10), comment="기체 등록번호 (인천공항 운항정보에서 받음)")
     terminal: Mapped[str | None] = mapped_column(String(20))
     gate: Mapped[str | None] = mapped_column(String(10))
     flight_status: Mapped[str | None] = mapped_column(String(20))
@@ -223,8 +241,8 @@ class Trip(Base):
     travel_plan: Mapped["TravelPlan | None"] = relationship(back_populates="trip", cascade="all, delete-orphan")
     notifications: Mapped[list["NotificationSetting"]] = relationship(back_populates="trip", cascade="all, delete-orphan")
 
-    FLIGHT_FIELDS = ("departure_at", "departure_airport_code", "airline_code", "aircraft_type", "terminal",
-                     "gate", "flight_status", "layout_id", "arrival_airport_code", "arrival_at")
+    FLIGHT_FIELDS = ("departure_at", "departure_airport_code", "airline_code", "aircraft_type", "aircraft_registration",
+                     "terminal", "gate", "flight_status", "layout_id", "arrival_airport_code", "arrival_at")
 
     def update_flight(self, info: dict) -> None:
         """검증된 항공편 정보를 반영한다. 관련 추천·계산 무효화는 기능 모듈에서 함께 처리한다."""

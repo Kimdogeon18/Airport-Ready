@@ -231,3 +231,27 @@ ALTER TABLE seat_layouts ADD COLUMN engine_position FLOAT COMMENT '1층 열 순�
 
 UPDATE alembic_version SET version_num='12cc3c61cd14' WHERE alembic_version.version_num = 'a50b0cbb7566';
 
+-- Running upgrade 12cc3c61cd14 -> b01076c63dfd
+
+ALTER TABLE notification_deliveries ADD COLUMN created_at DATETIME COMMENT '발송 시도 시각 (UTC)';
+
+UPDATE alembic_version SET version_num='b01076c63dfd' WHERE alembic_version.version_num = '12cc3c61cd14';
+
+-- Running upgrade b01076c63dfd -> 54bd0fe61076
+
+CREATE TABLE aircraft_registrations (
+    registration VARCHAR(10) NOT NULL COMMENT '기체 등록번호 (예: HL8247)', 
+    airline_code VARCHAR(3) NOT NULL, 
+    layout_id BIGINT NOT NULL, 
+    source TEXT COMMENT '확인한 근거 (자료 주소·확인 방법)', 
+    verified_on DATE COMMENT '확인한 날짜', 
+    PRIMARY KEY (registration), 
+    FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE CASCADE
+)CHARSET=utf8mb4 ENGINE=InnoDB;
+
+CREATE INDEX ix_aircraft_registrations_layout_id ON aircraft_registrations (layout_id);
+
+ALTER TABLE trips ADD COLUMN aircraft_registration VARCHAR(10) COMMENT '기체 등록번호 (인천공항 운항정보에서 받음)';
+
+UPDATE alembic_version SET version_num='54bd0fe61076' WHERE alembic_version.version_num = 'b01076c63dfd';
+

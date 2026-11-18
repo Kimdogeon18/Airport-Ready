@@ -6,6 +6,11 @@
 | POST   | /api/trips | 조회한 항공편 저장 (같은 사람·편명·출발일이면 최신 정보로 갱신) |
 | GET    | /api/trips | 내 항공편 목록 (출발 시각 순) |
 | DELETE | /api/trips/{trip_id} | 삭제 (걸려 있던 알림도 같이 삭제) |
+| GET    | /api/trips/{trip_id}/layouts | 이 항공편의 좌석 배치 후보 (확정 여부·후보 목록·모든 후보에 있는 좌석) |
+| PUT    | /api/trips/{trip_id}/layout | 후보 중 하나로 좌석 배치 정하기 {layout_id} |
+
+좌석 배치: 등록번호·기종으로 app/layouts.py 가 정한다. 하나로 정해지면 layout_id 에 넣고,
+후보가 여러 개면 비워 두었다가 사용자가 고르면(PUT) 넣는다.
 
 시각: 조회 결과의 출발 시각은 출발 공항 현지 시각(HH:MM)이라, 출발 공항 시간대(airports.timezone, 없으면 한국)로 UTC 로 바꿔 저장한다.
 """
@@ -19,7 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import current_user
 from app.database import get_db
-from app.models import Airport, NotificationSetting, Trip, User
+from app.layouts import candidate_layouts, common_seats
+from app.models import Airport, Trip, User
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 
@@ -33,6 +39,7 @@ class TripIn(BaseModel):
     terminal: str | None = Field(default=None, max_length=20)
     gate: str | None = Field(default=None, max_length=10)
     aircraft_type: str | None = Field(default=None, max_length=20)
+    aircraft_registration: str | None = Field(default=None, max_length=10)
     status: str | None = Field(default=None, max_length=20)
 
 
@@ -68,7 +75,8 @@ def _out(t: Trip) -> dict:
         "departure_at": t.departure_at.isoformat() + "Z" if t.departure_at else None,
         "departure_airport": t.departure_airport_code, "arrival_airport": t.arrival_airport_code,
         "airline_code": t.airline_code, "terminal": t.terminal, "gate": t.gate,
-        "aircraft_type": t.aircraft_type, "flight_status": t.flight_status,
+        "aircraft_type": t.aircraft_type, "aircraft_registration": t.aircraft_registration,
+        "layout_id": t.layout_id, "flight_status": t.flight_status,
         "active_notifications": sum(1 for n in t.notifications if n.setting_status == "active"),
     }
 
@@ -89,9 +97,17 @@ def save_trip(body: TripIn, user: User = Depends(current_user), db: Session = De
         "airline_code": number[:2],
         "aircraft_type": body.aircraft_type, "terminal": body.terminal, "gate": body.gate,
         "flight_status": body.status,
+        "aircraft_registration": (body.aircraft_registration or "").replace("-", "").strip().upper() or None,
     })
+    found = candidate_layouts(db, trip.airline_code, trip.aircraft_type, trip.aircraft_registration)
+    if found["confirmed"]:
+        trip.layout_id = found["layout_id"]
+    elif trip.layout_id not in {c["layout_id"] for c in found["candidates"]}:
+        trip.layout_id = None  # 기종이 바뀌었으면 예전에 고른 배치는 버린다
     db.commit()
-    return _out(trip)
+    out = _out(trip)
+    out["layout"] = found
+    return out
 
 
 @router.get("")
@@ -101,10 +117,39 @@ def my_trips(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [_out(t) for t in trips]
 
 
+def _my_trip(db: Session, user: User, trip_id: int) -> Trip:
+    trip = db.get(Trip, trip_id)
+    if trip is None or trip.user_id != user.user_id:  # 다른 사람 여행은 없는 것처럼 답한다
+        raise HTTPException(404, "여행 정보를 찾을 수 없어요")
+    return trip
+
+
+class LayoutChoice(BaseModel):
+    layout_id: int
+
+
+@router.get("/{trip_id}/layouts")
+def trip_layouts(trip_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    trip = _my_trip(db, user, trip_id)
+    found = candidate_layouts(db, trip.airline_code, trip.aircraft_type, trip.aircraft_registration)
+    ids = [c["layout_id"] for c in found["candidates"]]
+    return {**found, "selected_layout_id": trip.layout_id,
+            "common_seats": common_seats(db, ids) if len(ids) > 1 else None}
+
+
+@router.put("/{trip_id}/layout")
+def choose_layout(trip_id: int, body: LayoutChoice, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    trip = _my_trip(db, user, trip_id)
+    found = candidate_layouts(db, trip.airline_code, trip.aircraft_type, trip.aircraft_registration)
+    if body.layout_id not in {c["layout_id"] for c in found["candidates"]}:
+        raise HTTPException(409, "이 항공편 기종의 좌석 배치 후보가 아니에요")
+    trip.layout_id = body.layout_id
+    db.commit()
+    return _out(trip)
+
+
 @router.delete("/{trip_id}", status_code=204)
 def delete_trip(trip_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    trip = db.get(Trip, trip_id)
-    if trip is None or trip.user_id != user.user_id:
-        raise HTTPException(404, "여행 정보를 찾을 수 없어요")
+    trip = _my_trip(db, user, trip_id)
     db.delete(trip)
     db.commit()
