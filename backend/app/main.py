@@ -13,12 +13,14 @@ from .security import security_status
 from .auth import router as auth_router
 from .notify.router import router as notify_router
 from .seatmap import router as seatmap_router
+from .trips import router as trips_router
 
 app = FastAPI(title="Airport Ready API")
-# 로그인(구글·카카오), 출발·체크인 알림, 좌석맵 API — 담당: 이윤성 (backend/README.md)
+# 로그인(구글·카카오), 출발·체크인 알림, 좌석맵, 내 항공편 저장 API — 담당: 이윤성 (backend/README.md)
 app.include_router(auth_router)
 app.include_router(notify_router)
 app.include_router(seatmap_router)
+app.include_router(trips_router)
 
 
 @app.get("/api/departure/places")

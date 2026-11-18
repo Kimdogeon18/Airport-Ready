@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.auth import current_user
 from app.auth.service import utcnow
 from app.database import get_db
-from app.models import NotificationSetting, Trip, User
+from app.models import NotificationDelivery, NotificationSetting, Trip, User
 
 from . import messages
 from .senders import SendError, channel_for, send_to_user
@@ -138,6 +138,22 @@ def disable(nid: int, user: User = Depends(current_user), db: Session = Depends(
     s = _my_setting(db, user, nid)
     s.disable()
     db.commit()
+
+
+@router.get("/deliveries")
+def my_deliveries(limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """받은 알림 (보낸 기록). 최근 것부터."""
+    q = (select(NotificationDelivery, NotificationSetting, Trip)
+         .join(NotificationSetting, NotificationDelivery.notification_id == NotificationSetting.notification_id)
+         .join(Trip, NotificationSetting.trip_id == Trip.trip_id)
+         .where(Trip.user_id == user.user_id)
+         .order_by(NotificationDelivery.delivery_id.desc()).limit(min(limit, 200)))
+    return [{
+        "delivery_id": d.delivery_id, "trip_id": t.trip_id, "flight_number": t.flight_number,
+        "notification_type": s.notification_type, "delivery_method": s.delivery_method,
+        "title": (d.message_content or {}).get("title"), "body": (d.message_content or {}).get("body"),
+        "status": d.delivery_status, "sent_at": d.created_at.isoformat() + "Z" if d.created_at else None,
+    } for d, s, t in db.execute(q)]
 
 
 @router.post("/test")

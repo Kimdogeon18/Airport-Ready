@@ -1,6 +1,6 @@
 """
 MySQL 에 한 번에 넣을 수 있는 SQL 파일(airport_ready_mysql.sql)을 만든다.
-테이블 13개(schema_mysql.sql) + 공항 6개 + 좌석 배치 37개 + 좌석 10,096개가 들어간다.
+테이블 15개(schema_mysql.sql) + 공항 6개 + 좌석 배치 37개 + 좌석 10,096개가 들어간다.
 
     python scripts/export_mysql_sql.py
 

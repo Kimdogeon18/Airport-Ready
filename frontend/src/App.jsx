@@ -10,6 +10,7 @@ import SeatGuide from './pages/SeatGuide.jsx'
 import DeparturePlan from './pages/DeparturePlan.jsx'
 import AlertSettings from './pages/AlertSettings.jsx'
 import AlertInbox from './pages/AlertInbox.jsx'
+import HeaderLogin from './auth/HeaderLogin.jsx'
 import AirportGuide from './pages/AirportGuide.jsx'
 import AirportFacility from './pages/AirportFacility.jsx'
 import { airportSections } from './pages/airportSections.js'
@@ -95,9 +96,7 @@ export default function App() {
             <span><Icon name="plane" size={19} /></span>
             Airport Ready
           </a>
-          <a className="login" href="#login" aria-current={page === 'login' ? 'page' : undefined}>
-            로그인
-          </a>
+          <HeaderLogin current={page === 'login'} />
         </div>
       </header>
       <div className="shell workspace travel-workspace">

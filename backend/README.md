@@ -1,11 +1,12 @@
 # Airport Ready 백엔드 DB
 
 중간보고서 Ⅱ-2.3.2 테이블 목록(13개)과 Ⅲ-2.2 데이터 클래스 명세서를 SQLAlchemy 모델로 옮긴 것.
+그 뒤로 `kakao_tokens`(카카오 로그인)·`aircraft_registrations`(등록번호 → 좌석 배치)를 더해 지금은 15개다.
 담당: 이윤성 (DB 구축 및 관리)
 
 ## 가장 빠른 방법: SQL 파일 하나로 MySQL 에 넣기
 
-`airport_ready_mysql.sql` 하나에 테이블 13개 + 공항 6개 + 좌석 배치 37개 + 좌석 10,096개가 다 들어 있다.
+`airport_ready_mysql.sql` 하나에 테이블 15개 + 공항 6개 + 좌석 배치 37개 + 좌석 10,096개가 다 들어 있다.
 `airport_ready` 데이터베이스를 새로 만든다(이미 있으면 **지우고** 다시 만든다).
 
 - MySQL Workbench: File > Open SQL Script 로 열고 번개(⚡) 버튼으로 실행 → 마지막 줄에 `layouts 37, seats 10096` 이 나오면 성공
@@ -39,7 +40,7 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 | 파일 | 내용 |
 |---|---|
 | `app/database.py` | DB 연결, `get_db()` (FastAPI `Depends` 용) |
-| `app/models.py` | 13개 테이블 모델 + 클래스 명세서의 메서드 (`is_valid`, `revoke`, `mark_stale` 등) |
+| `app/models.py` | 15개 테이블 모델 + 클래스 명세서의 메서드 (`is_valid`, `revoke`, `mark_stale` 등) |
 | `alembic/versions/` | 스키마 변경 기록 (마이그레이션) |
 | `schema_mysql.sql` | MySQL 용 `CREATE TABLE` 문 (참고용, Alembic 이 만든 것) |
 | `scripts/seed.py` | 초기 데이터 넣기 |
@@ -137,7 +138,21 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 - Gmail 보내는 계정: 각자 `backend/.env` 에 `MAIL_USERNAME`, `MAIL_PASSWORD`(앱 비밀번호) — 저장소에 올리지 않는다.
 - 배포(Render) 주의: 무료 웹 서버는 잠들므로 알림은 Render Cron Job(또는 외부 크론)으로 `send_due_notifications.py` 를 1~5분마다 돌린다.
 - 한 번에 확인: `python scripts/run_auth_demo.py` → http://localhost:8000/auth-demo (구글·카카오 로그인, 테스트 알림 버튼)
-- 테스트: `python -m pytest tests -q` (23개, 외부 서버 없이)
+- 테스트: `python -m pytest tests -q` (32개, 외부 서버 없이)
+
+## 내 항공편 저장 (`app/trips.py`)
+
+- `POST /api/trips` — 항공편 조회 결과를 내 계정에 저장 (같은 편명·출발일이면 갱신). 출발 시각(현지)은 출발 공항 시간대로 UTC 로 바꿔 `trips.departure_at` 에 저장
+- `GET /api/trips` · `DELETE /api/trips/{id}` — 내 항공편 목록 · 삭제(걸린 알림도 삭제)
+- 좌석 배치 정하기 (`app/layouts.py`): 같은 기종에도 배치가 여러 개일 수 있다 (대한항공 777-300ER 277·291·328석 등).
+  1) 기체 등록번호(`trips.aircraft_registration`, 인천공항 aircraftRegNo)가 `aircraft_registrations` 에 있으면 확정
+  2) 기종 코드(77W·789 등)에 맞는 배치가 하나뿐이면 확정 3) 여러 개면 후보만 주고 `trips.layout_id` 는 비워 둔다
+- `GET /api/trips/{id}/layouts` — 후보 목록 + `common_seats`(모든 후보에 있는 좌석번호, 배치를 모를 때 추천 범위)
+- `PUT /api/trips/{id}/layout` `{layout_id}` — 후보 중 하나로 정하기 (저장 화면에서 좌석 수를 보고 고른다)
+- 등록번호 표: `../data/aircraft_registrations.csv` (registration, airline_code, aircraft_type, layout_version, source, verified_on)
+  에 확인한 기체를 한 줄씩 넣고 `python scripts/seed.py`. 지금은 비어 있어서 배치가 여러 개인 기종은 후보로 처리된다
+- 알림은 저장한 항공편에 건다. 받은 알림 목록: `GET /api/notifications/deliveries`
+- 화면: 항공편 조회 결과의 "내 항공편으로 저장" → 여행 알림 설정(#alerts) → 받은 알림(#inbox)
 
 ## 좌석맵 API (`app/seatmap.py`)
 
