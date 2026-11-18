@@ -75,7 +75,7 @@ def facility_rows(text, keyword):
     return found
 
 
-def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.koreanair.com"):
+def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.koreanair.com", upper_rows=frozenset()):
     fix = fix or {}
     text = item["text"]
     joined = " ".join(text)
@@ -134,16 +134,28 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
     # 5) 좌석 생성
     all_rows = sorted({r for s, e in ranges.values() for r in range(s, e + 1)})
     first_row, last_row = (all_rows[0], all_rows[-1]) if all_rows else (0, 0)
-    seats = []
-    cabin_rows = []  # 화면 표시용: 열마다 복도로 나뉜 좌석 묶음
-    for cls, (start, end) in ranges.items():
+
+    def class_rows(cls, start, end):
         rows = list(range(start, end + 1))
         listed = [r for r in rows if r in listed_rows]
         if cls in fix.get("class_rows", {}):
-            rows = sorted(fix["class_rows"][cls])
-        elif listed:
-            # 열별 배열이 명시된 등급은 명시된 열만 존재한다(예: 13열 없음)
-            rows = listed
+            return sorted(fix["class_rows"][cls]), listed
+        # 열별 배열이 명시된 등급은 명시된 열만 존재한다(예: 13열 없음)
+        return (listed or rows), listed
+
+    # 비상구 열: 'N열 앞 좌/우' 는 N열, 'N열 뒤 좌/우' 는 같은 층에서 N열 바로 다음 열이 비상구(문)에 바로 닿는 열이다
+    existing = sorted({r for c, (s, e) in ranges.items() for r in class_rows(c, s, e)[0]})
+    deck = lambda r: 2 if r in upper_rows else 1
+    exit_rows = set(exit_front_rows)
+    for n in exit_back_rows:
+        after = [r for r in existing if r > n and deck(r) == deck(n)]
+        if after:
+            exit_rows.add(after[0])
+
+    seats = []
+    cabin_rows = []  # 화면 표시용: 열마다 복도로 나뉜 좌석 묶음
+    for cls, (start, end) in ranges.items():
+        rows, listed = class_rows(cls, start, end)
         base = patterns.get(cls)
         if not base and not listed:
             issues.append(f"{cls} 등급 배열 정보 없음")
@@ -159,7 +171,7 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
                 key = (row, letter)
                 # 비상구는 동체 양옆에 있으므로 비상구 열 좌석은 창가 쪽 묶음만 해당한다
                 nonempty = [g for g in groups if g]
-                exit_seat = row in exit_front_rows and (letter in nonempty[0] or letter in nonempty[-1])
+                exit_seat = row in exit_rows and (letter in nonempty[0] or letter in nonempty[-1])
                 traits = {
                     "cabin_class": cls,
                     **seat_position(letter, groups),
@@ -177,7 +189,8 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
                     restrictions["disabled_designated"] = True
                 if key in restricted:
                     restrictions["restricted_seat"] = True
-                if exit_seat and cls == "Y":
+                # 비상구 좌석 이용 조건(연령·비상시 협조 등)은 등급과 상관없이 비상구 열 좌석 모두에 적용된다
+                if exit_seat:
                     restrictions["exit_row_requirements"] = True
                 seats.append({
                     "seat_number": f"{row}{letter}",
@@ -476,7 +489,8 @@ def build(name):
     detected = json.loads(fac_path.read_text(encoding="utf-8")) if fac_path.exists() else {}
     airline_code = raw.get("airline_code", "KE")
     image_base = raw.get("image_base", "https://www.koreanair.com")
-    layouts = [parse_layout(item, corrections.get(item["variant"]), airline_code, image_base) for item in raw["layouts"]]
+    layouts = [parse_layout(item, corrections.get(item["variant"]), airline_code, image_base,
+                            upper_rows=UPPER_DECK.get(f"{name}:{item['variant']}", set())) for item in raw["layouts"]]
     for item, layout in zip(raw["layouts"], layouts):
         v = item["variant"]
         by_deck = {1: detected[v]["fac"]} if v in detected else {}
