@@ -10183,7 +10183,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -10196,7 +10196,9 @@
       "engine_rows": -4.3,
       "engine_quiet_score": 78
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28H",
@@ -10209,7 +10211,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -10222,7 +10224,9 @@
       "engine_rows": -4.3,
       "engine_quiet_score": 78
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28J",
@@ -10235,7 +10239,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -10248,7 +10252,9 @@
       "engine_rows": -4.3,
       "engine_quiet_score": 78
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "29A",
@@ -17963,7 +17969,7 @@
       "zone": "middle",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -17976,7 +17982,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "14E",
@@ -18041,7 +18049,7 @@
       "zone": "middle",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -18054,7 +18062,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "15A",
@@ -26821,7 +26831,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -26834,7 +26844,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8B",
@@ -26847,7 +26859,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -26860,7 +26872,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8D",
@@ -26925,7 +26939,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -26938,7 +26952,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8J",
@@ -26951,7 +26967,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -26964,7 +26980,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "9A",
@@ -34634,7 +34652,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -34647,7 +34665,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8B",
@@ -34660,7 +34680,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -34673,7 +34693,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8D",
@@ -34764,7 +34786,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -34777,7 +34799,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8J",
@@ -34790,7 +34814,7 @@
       "zone": "front",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -34803,7 +34827,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "9A",
@@ -43154,7 +43180,7 @@
       "zone": "back",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": true,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -43167,7 +43193,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "10B",
@@ -43180,7 +43208,7 @@
       "zone": "back",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": true,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -43193,7 +43221,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "10D",
@@ -43284,7 +43314,7 @@
       "zone": "back",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -43297,7 +43327,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "10J",
@@ -43310,7 +43342,7 @@
       "zone": "back",
       "extra_legroom": false,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": null,
@@ -43323,7 +43355,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "11A",
@@ -51888,7 +51922,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -51966,7 +52002,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -60278,7 +60316,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -60356,7 +60396,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -68729,7 +68771,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -68807,7 +68851,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -77187,7 +77233,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -77265,7 +77313,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -87167,7 +87217,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -87180,7 +87230,9 @@
       "engine_rows": -11.7,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28B",
@@ -87193,7 +87245,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -87206,7 +87258,9 @@
       "engine_rows": -11.7,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28C",
@@ -87219,7 +87273,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -87232,7 +87286,9 @@
       "engine_rows": -11.7,
       "engine_quiet_score": 100
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "29A",
@@ -115216,7 +115272,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -115229,7 +115285,9 @@
       "engine_rows": -7.9,
       "engine_quiet_score": 99
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28B",
@@ -115242,7 +115300,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -115255,7 +115313,9 @@
       "engine_rows": -7.9,
       "engine_quiet_score": 99
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28C",
@@ -115268,7 +115328,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -115281,7 +115341,9 @@
       "engine_rows": -7.9,
       "engine_quiet_score": 99
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "29A",
@@ -140791,7 +140853,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -140804,7 +140866,9 @@
       "engine_rows": -5.4,
       "engine_quiet_score": 84
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28B",
@@ -140817,7 +140881,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -140830,7 +140894,9 @@
       "engine_rows": -5.4,
       "engine_quiet_score": 84
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28C",
@@ -140843,7 +140909,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -140856,7 +140922,9 @@
       "engine_rows": -5.4,
       "engine_quiet_score": 84
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28D",
@@ -140947,7 +141015,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -140960,7 +141028,9 @@
       "engine_rows": -5.4,
       "engine_quiet_score": 84
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28H",
@@ -140973,7 +141043,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -140986,7 +141056,9 @@
       "engine_rows": -5.4,
       "engine_quiet_score": 84
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "28J",
@@ -140999,7 +141071,7 @@
       "zone": "front",
       "extra_legroom": true,
       "front_preferred": false,
-      "exit_row": false,
+      "exit_row": true,
       "bassinet": false,
       "first_rows_of_aircraft": false,
       "lavatory_rows": 0.5,
@@ -141012,7 +141084,9 @@
       "engine_rows": -5.4,
       "engine_quiet_score": 84
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "29A",
@@ -172116,7 +172190,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7B",
@@ -172142,7 +172218,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7D",
@@ -172220,7 +172298,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7H",
@@ -172246,7 +172326,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -180459,7 +180541,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7B",
@@ -180485,7 +180569,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7D",
@@ -180563,7 +180649,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7H",
@@ -180589,7 +180677,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -193675,7 +193765,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7B",
@@ -193701,7 +193793,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7D",
@@ -193727,7 +193821,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -193753,7 +193849,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -198809,7 +198907,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7B",
@@ -198835,7 +198935,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7D",
@@ -198861,7 +198963,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -198887,7 +198991,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
@@ -204135,7 +204241,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7B",
@@ -204161,7 +204269,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7D",
@@ -204187,7 +204297,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "7E",
@@ -204213,7 +204325,9 @@
       "engine_rows": null,
       "engine_quiet_score": null
      },
-     "restrictions": null
+     "restrictions": {
+      "exit_row_requirements": true
+     }
     },
     {
      "seat_number": "8A",
