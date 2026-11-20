@@ -18,7 +18,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.auth import current_user
@@ -27,6 +27,7 @@ from app.database import get_db
 from app.flights import flight_key
 from app.time_utils import KOREA_TIME, utc_for_database
 from app.models import Airport, NotificationDelivery, NotificationSetting, Trip, User
+from app.trips import find_saved_flight, lock_trip_changes
 
 from . import messages
 from .senders import SendError, channel_for, send_to_user
@@ -149,6 +150,7 @@ def save_setting(db: Session, user: User, trip: Trip, body: NotificationIn):
     existing = next((s for s in trip.notifications if s.notification_type == body.notification_type
                      and s.scheduled_at == when and s.setting_status == "active"), None)
     if existing:
+        db.commit()
         return _out(existing)
     for previous in trip.notifications:
         if previous.notification_type == body.notification_type and previous.setting_status == "active":
@@ -178,24 +180,22 @@ def create_for_flight(body: FlightNotificationIn, user: User = Depends(current_u
         raise HTTPException(422, "출발시간 안내에서 권장 출발시간을 먼저 계산하세요.")
 
     # Serialize reservations so repeated clicks cannot create duplicate trips or schedules.
-    if db.get_bind().dialect.name == "sqlite":
-        db.execute(text("BEGIN IMMEDIATE"))
-    else:
-        db.execute(select(User.user_id).where(User.user_id == user.user_id).with_for_update())
+    lock_trip_changes(db, user.user_id)
 
     for code in sorted({body.departure_airport, body.arrival_airport} - {None}):
         if db.get(Airport, code) is None:
             db.add(Airport(airport_code=code, airport_name=code, timezone="Asia/Seoul" if code == body.departure_airport else "UTC"))
-    trip = db.scalar(select(Trip).where(
-        Trip.user_id == user.user_id, Trip.flight_number == number, Trip.flight_date == body.flight_date,
-        Trip.departure_airport_code == body.departure_airport, Trip.arrival_airport_code == body.arrival_airport,
-    ))
+    trip = find_saved_flight(db, user.user_id, number, body.flight_date, body.departure_airport, body.arrival_airport)
     if trip is None:
         trip = Trip(user_id=user.user_id, flight_number=number, flight_date=body.flight_date,
-                    departure_at=departure, departure_airport_code=body.departure_airport,
-                    arrival_airport_code=body.arrival_airport, airline_code=number[:2], terminal=body.terminal, gate=body.gate)
+                    airline_code=number[:2])
         db.add(trip)
-        db.flush()
+    trip.update_flight({
+        "departure_at": departure, "departure_airport_code": body.departure_airport,
+        "arrival_airport_code": body.arrival_airport,
+        "terminal": body.terminal or trip.terminal, "gate": body.gate or trip.gate,
+    })
+    db.flush()
     return save_setting(db, user, trip, NotificationIn(
         trip_id=trip.trip_id, notification_type=body.notification_type,
         scheduled_at=body.recommended_leave_at if body.notification_type == "departure" else None,
@@ -205,23 +205,40 @@ def create_for_flight(body: FlightNotificationIn, user: User = Depends(current_u
 
 @router.get("/inbox")
 def inbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [
+        {"id": item["delivery_id"], "title": item["title"], "body": item["body"],
+         "status": item["status"], "channel": item["delivery_method"]}
+        for item in _deliveries(db, user.user_id, 50)
+    ]
+
+
+@router.get("/deliveries")
+def my_deliveries(limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _deliveries(db, user.user_id, max(1, min(limit, 200)))
+
+
+def _deliveries(db: Session, user_id: int, limit: int):
     query = (
-        select(NotificationDelivery, NotificationSetting.delivery_method)
+        select(NotificationDelivery, NotificationSetting, Trip)
         .join(NotificationDelivery.setting)
         .join(NotificationSetting.trip)
-        .where(Trip.user_id == user.user_id)
+        .where(Trip.user_id == user_id)
         .order_by(NotificationDelivery.delivery_id.desc())
-        .limit(50)
+        .limit(limit)
     )
     return [
         {
-            "id": delivery.delivery_id,
-            "title": delivery.message_content["title"],
-            "body": delivery.message_content["body"],
+            "delivery_id": delivery.delivery_id,
+            "trip_id": trip.trip_id,
+            "flight_number": trip.flight_number,
+            "notification_type": setting.notification_type,
+            "delivery_method": setting.delivery_method,
+            "title": (delivery.message_content or {}).get("title"),
+            "body": (delivery.message_content or {}).get("body"),
             "status": delivery.delivery_status,
-            "channel": channel,
+            "sent_at": delivery.created_at.isoformat() + "Z" if delivery.created_at else None,
         }
-        for delivery, channel in db.execute(query)
+        for delivery, setting, trip in db.execute(query)
     ]
 
 

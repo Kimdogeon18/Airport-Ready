@@ -7,6 +7,8 @@ from .api import airports, departure, flights
 from .auth import router as auth_router
 from .notify.router import router as notification_router
 from .notify.worker import check_flight_changes, notification_loop, send_due
+from .seatmap import router as seatmap_router
+from .trips import router as trips_router
 
 
 @asynccontextmanager
@@ -28,3 +30,5 @@ app.include_router(notification_router)
 app.include_router(departure.router)
 app.include_router(flights.router)
 app.include_router(airports.router)
+app.include_router(seatmap_router)
+app.include_router(trips_router)

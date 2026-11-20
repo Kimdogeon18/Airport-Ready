@@ -5,7 +5,7 @@ Airport Ready 데이터 모델 (중간보고서 Ⅱ-2.3.2 테이블 목록, Ⅲ-
 - DATETIME 컬럼은 모두 UTC 기준으로 저장한다 (MySQL DATETIME 은 시간대를 담지 않음).
 - 화면에 보여줄 때는 airports.timezone 으로 현지 시각으로 바꾼다.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     JSON, BigInteger, Boolean, CHAR, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint,
@@ -162,9 +162,10 @@ class SeatLayout(Base):
     facilities: Mapped[list | None] = mapped_column(
         JSON, comment="화장실·갤리·출입문·요람 위치 목록 (type, after_row, before_row, side, deck, position)")
     data_sources: Mapped[dict | None] = mapped_column(JSON, comment="좌석 특성 항목별 출처")
-    display_name: Mapped[str | None] = mapped_column(String(60))
-    cabin_rows: Mapped[list | None] = mapped_column(JSON)
-    engine_position: Mapped[float | None] = mapped_column()
+    display_name: Mapped[str | None] = mapped_column(String(60), comment="화면 표시 이름 (예: 787-9 (278석))")
+    cabin_rows: Mapped[list | None] = mapped_column(
+        JSON, comment="좌석맵 그리기용 열 구조 [{row, cabin_class, groups, deck}] (groups: 통로로 나뉜 좌석 묶음, '.' 은 빈 자리)")
+    engine_position: Mapped[float | None] = mapped_column(comment="1층 열 순번 기준 엔진(날개) 위치 근사값")
 
     seats: Mapped[list["Seat"]] = relationship(back_populates="layout", cascade="all, delete-orphan")
 
@@ -193,15 +194,18 @@ class Seat(Base):
 
 
 class AircraftRegistration(Base):
-    """확인 근거와 날짜를 포함한 기체 등록번호별 좌석 배치."""
+    """기체 등록번호 → 좌석 배치 (aircraft_registrations). 같은 기종이라도 배치가 여러 개인 경우를 가려낸다.
+
+    항공사가 공개하지 않는 정보라 공개 자료로 한 대씩 확인해서 data/aircraft_registrations.csv 에 넣고 seed 로 반영한다.
+    """
     __tablename__ = "aircraft_registrations"
     __table_args__ = MYSQL_ARGS
 
-    registration: Mapped[str] = mapped_column(String(10), primary_key=True)
+    registration: Mapped[str] = mapped_column(String(10), primary_key=True, comment="기체 등록번호 (예: HL8247)")
     airline_code: Mapped[str] = mapped_column(String(3))
     layout_id: Mapped[int] = mapped_column(ForeignKey("seat_layouts.layout_id", ondelete="CASCADE"), index=True)
-    source: Mapped[str | None] = mapped_column(Text)
-    verified_on: Mapped[date | None] = mapped_column(Date)
+    source: Mapped[str | None] = mapped_column(Text, comment="확인한 근거 (자료 주소·확인 방법)")
+    verified_on: Mapped[date | None] = mapped_column(Date, comment="확인한 날짜")
 
     layout: Mapped[SeatLayout] = relationship()
 
@@ -221,6 +225,7 @@ class Trip(Base):
     departure_airport_code: Mapped[str | None] = mapped_column(ForeignKey("airports.airport_code"))
     airline_code: Mapped[str | None] = mapped_column(String(3))
     aircraft_type: Mapped[str | None] = mapped_column(String(20))
+    aircraft_registration: Mapped[str | None] = mapped_column(String(10), comment="기체 등록번호 (인천공항 운항정보에서 받음)")
     terminal: Mapped[str | None] = mapped_column(String(20))
     gate: Mapped[str | None] = mapped_column(String(10))
     flight_status: Mapped[str | None] = mapped_column(String(20))
@@ -230,13 +235,14 @@ class Trip(Base):
 
     user: Mapped[User] = relationship(back_populates="trips")
     layout: Mapped[SeatLayout | None] = relationship()
+    departure_airport: Mapped["Airport | None"] = relationship(foreign_keys=[departure_airport_code])
     seat_preference: Mapped["SeatPreference | None"] = relationship(back_populates="trip", cascade="all, delete-orphan")
     seat_recommendation: Mapped["SeatRecommendation | None"] = relationship(back_populates="trip", cascade="all, delete-orphan")
     travel_plan: Mapped["TravelPlan | None"] = relationship(back_populates="trip", cascade="all, delete-orphan")
     notifications: Mapped[list["NotificationSetting"]] = relationship(back_populates="trip", cascade="all, delete-orphan")
 
-    FLIGHT_FIELDS = ("departure_at", "departure_airport_code", "airline_code", "aircraft_type", "terminal",
-                     "gate", "flight_status", "layout_id", "arrival_airport_code", "arrival_at")
+    FLIGHT_FIELDS = ("departure_at", "departure_airport_code", "airline_code", "aircraft_type", "aircraft_registration",
+                     "terminal", "gate", "flight_status", "layout_id", "arrival_airport_code", "arrival_at")
 
     def update_flight(self, info: dict) -> None:
         """검증된 항공편 정보를 반영한다. 관련 추천·계산 무효화는 기능 모듈에서 함께 처리한다."""
@@ -363,6 +369,8 @@ class NotificationDelivery(Base):
     message_content: Mapped[dict] = mapped_column(JSON, comment="알림 제목·본문·화면 연결정보")
     delivery_status: Mapped[str] = mapped_column(String(20), comment="pending·sent·failed·unknown")
     result_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), comment="발송 시도 시각 (UTC)")
 
     setting: Mapped[NotificationSetting] = relationship(back_populates="deliveries")
 

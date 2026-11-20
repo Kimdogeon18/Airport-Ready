@@ -100,6 +100,20 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 `GET /api/flights`는 `flight_number`와 한국 현지 출발일 `departure_date`(`YYYY-MM-DD`)를 받는다.
 결과는 `flights` 배열이며, 확인된 경우에만 터미널·체크인 카운터·탑승구를 포함한다. 데이터가 없으면 빈 배열을 반환하고, 제공처 장애로 조회할 수 없으면 HTTP 502를 반환한다.
 
+## 로그인과 알림
+
+- Google 로그인은 Google Cloud의 웹 OAuth 클라이언트 ID와 승인된 JavaScript 원본이 필요하다. 개발 주소는 `http://localhost`와 `http://localhost:5173`을 사용한다.
+- 카카오 로그인은 개발자 콘솔에 백엔드의 `KAKAO_REDIRECT_URI`를 등록한다. 카카오톡 알림은 계정에 메시지 전송 동의가 있어야 하고, 이메일 알림은 SMTP 계정이 필요하다. 외부 발송 수단이 없는 경우에는 서비스 수신함에서 읽을 수 있다.
+- 실행 중인 API 서버가 예약된 알림을 처리한다. 별도 확인용으로 `python scripts/run_auth_demo.py`를 실행하면 `/auth-demo`와 `/seatmap-demo`를 열 수 있다.
+
+## 내 항공편과 좌석 배치
+
+- `GET /api/trips`, `POST /api/trips`, `DELETE /api/trips/{id}`는 로그인한 계정의 항공편을 조회·저장·삭제한다.
+- `GET /api/trips/{id}/layouts`는 좌석 배치 후보와 공통 좌석을 조회한다. `PUT /api/trips/{id}/layout`으로 후보 중 하나를 저장할 수 있다.
+- `GET /api/seat-layouts`와 `GET /api/seat-layouts/{id}`에서는 좌석 배치 목록과 좌석도를 조회한다. 확인한 기체 등록번호를 반영하려면 `data/aircraft_registrations.csv`에 출처와 확인 날짜를 기록한 뒤 `python scripts/seed.py`를 실행한다.
+
+백엔드 테스트는 `python -m pytest tests -q`로 실행한다.
+
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 
 `traits` 키: `cabin_class`(F 일등석·C 비즈니스·V 프리미엄·Y 일반석), `window`, `aisle`, `middle`, `zone`, `deck`(1·2층),

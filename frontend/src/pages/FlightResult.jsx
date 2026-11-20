@@ -1,4 +1,5 @@
 import Panel from '../components/Panel.jsx'
+import SaveTripButton from '../alerts/SaveTripButton.jsx'
 import './FlightResult.css'
 
 const sources = {
@@ -7,7 +8,7 @@ const sources = {
   schedule: '정기 운항 스케줄',
 }
 
-function FlightDetails({ flight, searchedNumber, onSelect }) {
+function FlightDetails({ flight, searchedNumber, departureDate, onSelect }) {
   const details = [
     ['운항 정보 표기', flight.flight_number !== searchedNumber ? flight.flight_number : null],
     ['예정 출발', flight.scheduled_departure],
@@ -40,7 +41,10 @@ function FlightDetails({ flight, searchedNumber, onSelect }) {
         </dl>
       )}
       {flight.source === 'schedule' && <p className="field-help">스케줄 기준이에요. 변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
-      {onSelect && <div className="actions"><button className="button" type="button" onClick={onSelect}>이 항공편 선택</button></div>}
+      <div className="actions">
+        {onSelect && <button className="button" type="button" onClick={onSelect}>이 항공편 선택</button>}
+        <SaveTripButton flight={flight} departureDate={departureDate} />
+      </div>
     </article>
   )
 }
@@ -62,9 +66,10 @@ export default function FlightResult({ search, onSelect }) {
       <div className="flight-result-list">
         {search.flights.map((flight, index) => (
           <FlightDetails
-            key={[flight.departure_airport, flight.arrival_airport, flight.scheduled_departure].join('-')}
+            key={[search.departure_date, flight.flight_number, flight.departure_airport, flight.arrival_airport, flight.scheduled_departure].join('-')}
             flight={flight}
             searchedNumber={search.flightNumber}
+            departureDate={search.departure_date}
             onSelect={search.flights.length > 1 ? () => onSelect(index) : undefined}
           />
         ))}

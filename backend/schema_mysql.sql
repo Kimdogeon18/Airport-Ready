@@ -11,7 +11,7 @@ CREATE TABLE airports (
     timezone VARCHAR(64) NOT NULL COMMENT '공항 기준 시간대 (예: Asia/Seoul)',
     map_reference TEXT COMMENT '공항 지도 자료 참조값',
     PRIMARY KEY (airport_code)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE seat_layouts (
     layout_id BIGINT NOT NULL AUTO_INCREMENT,
@@ -21,7 +21,7 @@ CREATE TABLE seat_layouts (
     source_reference TEXT COMMENT '배치정보 출처',
     PRIMARY KEY (layout_id),
     CONSTRAINT uq_seat_layouts_airline_aircraft_version UNIQUE (airline_code, aircraft_type, layout_version)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE users (
     user_id BIGINT NOT NULL COMMENT '서비스 사용자 번호' AUTO_INCREMENT,
@@ -30,7 +30,7 @@ CREATE TABLE users (
     display_name VARCHAR(100) COMMENT '표시 이름',
     PRIMARY KEY (user_id),
     UNIQUE (google_sub)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE airport_facilities (
     facility_id BIGINT NOT NULL AUTO_INCREMENT,
@@ -42,7 +42,7 @@ CREATE TABLE airport_facilities (
     guide_text TEXT,
     PRIMARY KEY (facility_id),
     FOREIGN KEY(airport_code) REFERENCES airports (airport_code) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_airport_facilities_airport_code ON airport_facilities (airport_code);
 
@@ -57,7 +57,7 @@ CREATE TABLE airport_rules (
     source_reference TEXT,
     PRIMARY KEY (rule_id),
     FOREIGN KEY(airport_code) REFERENCES airports (airport_code) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_airport_rules_airport_code ON airport_rules (airport_code);
 
@@ -71,7 +71,7 @@ CREATE TABLE seats (
     PRIMARY KEY (seat_id),
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE CASCADE,
     CONSTRAINT uq_seats_layout_seat_number UNIQUE (layout_id, seat_number)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_seats_layout_id ON seats (layout_id);
 
@@ -95,7 +95,7 @@ CREATE TABLE trips (
     FOREIGN KEY(departure_airport_code) REFERENCES airports (airport_code),
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE SET NULL,
     FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_trips_user_id ON trips (user_id);
 
@@ -108,7 +108,7 @@ CREATE TABLE user_sessions (
     PRIMARY KEY (session_id),
     FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE,
     UNIQUE (token_hash)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_user_sessions_user_id ON user_sessions (user_id);
 
@@ -124,7 +124,7 @@ CREATE TABLE notification_settings (
     setting_status VARCHAR(10) NOT NULL COMMENT 'active·disabled·expired',
     PRIMARY KEY (notification_id),
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_notification_settings_trip_id ON notification_settings (trip_id);
 
@@ -136,7 +136,7 @@ CREATE TABLE seat_preferences (
     PRIMARY KEY (preference_id),
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
     UNIQUE (trip_id)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE seat_recommendations (
     recommendation_id BIGINT NOT NULL AUTO_INCREMENT,
@@ -148,7 +148,7 @@ CREATE TABLE seat_recommendations (
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE SET NULL,
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
     UNIQUE (trip_id)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE travel_plans (
     plan_id BIGINT NOT NULL AUTO_INCREMENT,
@@ -168,7 +168,7 @@ CREATE TABLE travel_plans (
     PRIMARY KEY (plan_id),
     FOREIGN KEY(trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
     UNIQUE (trip_id)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE TABLE notification_deliveries (
     delivery_id BIGINT NOT NULL AUTO_INCREMENT,
@@ -180,7 +180,7 @@ CREATE TABLE notification_deliveries (
     PRIMARY KEY (delivery_id),
     FOREIGN KEY(notification_id) REFERENCES notification_settings (notification_id) ON DELETE CASCADE,
     CONSTRAINT uq_deliveries_notification_event UNIQUE (notification_id, event_key)
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_notification_deliveries_notification_id ON notification_deliveries (notification_id);
 
@@ -213,7 +213,7 @@ CREATE TABLE kakao_tokens (
     scopes VARCHAR(255),
     PRIMARY KEY (user_id),
     FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 UPDATE alembic_version SET version_num='a50b0cbb7566' WHERE alembic_version.version_num = '53bba0e43de9';
 
@@ -243,7 +243,7 @@ CREATE TABLE aircraft_registrations (
     verified_on DATE COMMENT '확인한 날짜',
     PRIMARY KEY (registration),
     FOREIGN KEY(layout_id) REFERENCES seat_layouts (layout_id) ON DELETE CASCADE
-)ENGINE=InnoDB CHARSET=utf8mb4;
+)CHARSET=utf8mb4 ENGINE=InnoDB;
 
 CREATE INDEX ix_aircraft_registrations_layout_id ON aircraft_registrations (layout_id);
 

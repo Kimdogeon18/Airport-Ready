@@ -1,14 +1,9 @@
 """외부 API 공통: 키 읽기, 공공데이터포털 호출, 응답에서 item 목록 꺼내기."""
 import os
-from pathlib import Path
 
 import requests
-from dotenv import load_dotenv
 
-BACKEND = Path(__file__).resolve().parents[2]
-load_dotenv(BACKEND / ".env")
-# API 키: API_ENV_FILE 이 가리키는 파일 → 없으면 저장소에 있는 팀 공용 backend/api.env
-load_dotenv(os.getenv("API_ENV_FILE") or BACKEND / "api.env", override=False)
+from app import settings  # noqa: F401  (.env 와 api.env 를 읽어 둔다)
 
 TIMEOUT = 15
 
