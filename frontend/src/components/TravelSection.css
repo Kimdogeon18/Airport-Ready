@@ -70,6 +70,7 @@
 }
 .registration-nav a:not([aria-current]):hover { background: #f3f9ff; }
 .registration-nav a:focus-visible { outline-offset: -4px; }
+.registration-nav-short { display: none; }
 
 @media (min-width: 921px) {
   .registration-hero {
@@ -110,6 +111,28 @@
   .registration-nav a { flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 13px; }
 }
 
-@media (max-width: 620px) {
-  .registration-nav a { padding-inline: 2px; font-size: 11px; }
+@media (max-width: 680px) {
+  .registration-hero {
+    padding: 20px var(--mobile-gutter) 0;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(180deg, #d7ebfa, #f0f7ff 240px, var(--surface) 380px);
+  }
+
+  .registration-hero h1 {
+    margin-bottom: 16px;
+    font-size: clamp(24px, 6.5vw, 30px);
+    overflow-wrap: anywhere;
+  }
+
+  .registration-desk { border-radius: 14px; }
+  .registration-nav { border-radius: 13px 13px 0 0; }
+  .registration-nav a { min-height: 62px; padding: 6px 2px; font-size: 11px; line-height: 1.25; }
+  .registration-nav a[aria-current] { border-radius: 13px 13px 0 0; }
+  .registration-nav-full { display: none; }
+  .registration-nav-short { display: inline; }
+  .travel-content { padding: 16px; border-radius: 0 0 13px 13px; }
+  .travel-content > .panel + .panel { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); border-radius: 0; }
+  .travel-step { margin-bottom: 8px; }
+  .travel-description { margin-bottom: 14px; }
 }

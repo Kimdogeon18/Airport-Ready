@@ -15,6 +15,7 @@ import AirportGuide from './pages/AirportGuide.jsx'
 import AirportFacility from './pages/AirportFacility.jsx'
 import { airportSections } from './pages/airportSections.js'
 import Login from './pages/Login.jsx'
+import { flightKey, readTrip, writeTrip } from './tripSession.js'
 import './App.css'
 
 const pages = {
@@ -29,22 +30,23 @@ const pages = {
     'airport/' + id,
     { title, description, Screen: AirportFacility, tab: 'airport', facility: id },
   ])),
-  login: { title: '로그인', Screen: Login },
 }
 
 function readPage() {
   const path = window.location.hash.slice(1).split('?')[0].replace(/^\/+|\/+$/g, '')
-  if (Object.hasOwn(pages, path)) return path
+  if (path === 'login' || Object.hasOwn(pages, path)) return path
   return path.startsWith('airport/') ? 'airport' : 'home'
 }
 
 export default function App() {
   const { user } = useAuth()
   const [page, setPage] = useState(readPage)
-  const [flightSearch, setFlightSearch] = useState(null)
-  const [selectedFlightIndex, setSelectedFlightIndex] = useState(null)
+  const [trip, setTrip] = useState(readTrip)
+  const { flightSearch, selectedFlightIndex, departurePlan } = trip
   const main = useRef(null)
   const previousPage = useRef(page)
+
+  useEffect(() => { writeTrip(trip) }, [trip])
 
   useEffect(() => {
     function navigate() {
@@ -66,17 +68,46 @@ export default function App() {
   const current = pages[page]
   const active = current?.tab ?? ({ result: 'flight', inbox: 'alerts' }[page] || page)
   const step = tools.findIndex(({ id }) => id === active)
-  const Screen = current?.Screen ?? Home
+  const Screen = current?.Screen
   const selectedFlight = flightSearch?.flights[selectedFlightIndex]
+  const selectedFlightKey = flightKey(selectedFlight, flightSearch?.departure_date)
+  const recommendedLeaveAt = departurePlan?.key === selectedFlightKey ? departurePlan.leaveAt : null
 
   function saveFlightSearch(search) {
-    setFlightSearch(search)
-    setSelectedFlightIndex(search.flights.length === 1 ? 0 : null)
+    setTrip((previous) => ({
+      ...previous,
+      flightSearch: search,
+      selectedFlightIndex: search.flights.length === 1 ? 0 : null,
+    }))
   }
 
   function selectFlight(index) {
-    setSelectedFlightIndex(index)
+    setTrip((previous) => ({ ...previous, selectedFlightIndex: index }))
     window.location.hash = tools[1].id
+  }
+
+  function updateSelectedFlight(original, latest) {
+    setTrip((previous) => {
+      const { flightSearch: search, selectedFlightIndex: index } = previous
+      if (search?.flights[index] !== original) return previous
+      const flights = search.flights.map((flight, position) => position === index ? latest : flight)
+      return { ...previous, flightSearch: { ...search, flights } }
+    })
+  }
+
+  function saveDeparturePlan(plan) {
+    setTrip((previous) => ({
+      ...previous,
+      departurePlan: { key: selectedFlightKey, leaveAt: plan.leave_at },
+    }))
+  }
+
+  const pageProps = {
+    flight: { onResult: saveFlightSearch },
+    result: { onSelect: selectFlight },
+    seats: { onFlightUpdate: updateSelectedFlight },
+    departure: { onCalculated: saveDeparturePlan },
+    alerts: { recommendedLeaveAt },
   }
 
   return (
@@ -104,20 +135,20 @@ export default function App() {
       </header>
       <div className="shell workspace travel-workspace">
         <main className="main" id="main-content" tabIndex={-1} ref={main} key={page}>
-          {current ? (
+          {page === 'login' ? <Login /> : current ? (
             <TravelSection
               title={current.title}
               active={step >= 0 ? active : undefined}
               step={step >= 0 ? step : undefined}
               description={current.description}
             >
-              {page === 'flight' ? (
-                <FlightSearch onResult={saveFlightSearch} />
-              ) : page === 'result' ? (
-                <FlightResult search={flightSearch} onSelect={selectFlight} />
-              ) : page === 'departure' || active === 'airport' ? (
-                <Screen flight={selectedFlight} search={flightSearch} facility={current.facility} />
-              ) : <Screen />}
+              <Screen
+                key={page === 'seats' ? selectedFlightKey : undefined}
+                flight={selectedFlight}
+                search={flightSearch}
+                facility={current.facility}
+                {...pageProps[page]}
+              />
               {step >= 0 && <TripStepLinks current={step} />}
             </TravelSection>
           ) : <Home onResult={saveFlightSearch} />}

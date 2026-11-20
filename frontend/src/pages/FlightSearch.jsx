@@ -1,21 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import ClearableInput from '../components/ClearableInput.jsx'
 import Panel from '../components/Panel.jsx'
+import { fetchFlights } from '../flightApi.js'
 import './FlightSearch.css'
 
 const methods = [
   { id: 'number', label: '편명으로 찾기' },
   { id: 'ticket', label: '전자 항공권으로 찾기' },
 ]
-
-async function fetchFlights(number, date, signal) {
-  const query = new URLSearchParams({ flight_number: number, departure_date: date })
-  const response = await fetch('/api/flights?' + query, { signal })
-  if (!response.ok) return { status: response.status }
-  const data = await response.json()
-  if (!Array.isArray(data.flights)) throw new Error('Invalid flight response')
-  return { data }
-}
 
 export default function FlightSearch({ title = '조회 정보', onResult }) {
   const [method, setMethod] = useState('number')

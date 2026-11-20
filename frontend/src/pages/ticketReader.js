@@ -1,4 +1,4 @@
-import { createWorker } from 'tesseract.js'
+import { createWorker, PSM } from 'tesseract.js'
 import ocrWorker from 'tesseract.js/dist/worker.min.js?url'
 import ocrCore from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
 import englishModel from '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url'
@@ -38,7 +38,7 @@ function labeledValues(lines, label) {
 
 export function ticketDetails(text) {
   const lines = text.normalize('NFKC').toUpperCase().split(/\r?\n/).map(line => line.trim()).filter(Boolean)
-  const flightLabel = /항공편(?:명)?|편명|\bFLIGHT\b(?:\s*(?:NO\.?|NUMBER))?/u
+  const flightLabel = /항공편명|편명|\bFLIGHT\b(?!\s+(?:DURATION|TIME|DATE|STATUS|CLASS)\b)(?:\s*(?:NO\.?|NUMBER))?/u
   const departureLabel = /출발일(?:자|시)?|출발|\bDEPARTURE\b|\bDEPART\b/u
   const otherDate = /발행|발권|예약일|도착|\bISSU(?:E|ED)\b|\bBOOKING DATE\b|\bARRIV(?:AL|E)\b/u
   const flightsIn = (values) => values.flatMap(value =>
@@ -46,10 +46,18 @@ export function ticketDetails(text) {
       .filter(([, , digits]) => /\d/.test(digits))
       .map(([, carrier, digits, suffix]) => carrier + digits.replaceAll('O', '0') + suffix)
   )
-  const labeledFlights = flightsIn(labeledValues(lines, flightLabel))
+  const itineraryStart = lines.findIndex(line => /여정(?:정보)?|\b[IT]TINERARY\s*$/u.test(line))
+  const itinerary = itineraryStart < 0 ? [] : lines.slice(itineraryStart + 1)
+  const itineraryEnd = itinerary.findIndex(line => /유의사항|\bNOTICE\b/u.test(line))
+  const itineraryLines = itineraryEnd < 0 ? itinerary : itinerary.slice(0, itineraryEnd)
+  const labeledFlights = flightsIn(labeledValues(itineraryStart < 0 ? lines : itineraryLines, flightLabel))
+  const itineraryFlights = flightsIn(itineraryLines.filter(line =>
+    !/예약번호|항공권번호|기종|유효기간|\b(?:BOOKING REFERENCE|TICKET NUMBER|AIRCRAFT TYPE|FARE BASIS|BAGGAGE|SEAT NUMBER|VALIDITY|FLIGHT DURATION|SKYPASS)\b/u.test(line),
+  ))
+  const candidates = itineraryStart < 0 ? flightsIn(lines) : itineraryFlights
   const labeledDates = labeledValues(lines, departureLabel).flatMap(line => datesIn(line.split(otherDate)[0]))
   return {
-    number: unique(labeledFlights.length ? labeledFlights : flightsIn(lines)),
+    number: unique(labeledFlights.length ? labeledFlights : candidates),
     date: unique(labeledDates.length ? labeledDates : lines.filter(line => !otherDate.test(line)).flatMap(datesIn)),
   }
 }
@@ -83,13 +91,22 @@ export async function readTicket(file) {
       }
     }
     await worker.reinitialize('eng')
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })
     const { data } = await worker.recognize(image)
     const details = ticketDetails(data.text)
     if (details.number && details.date) return data.text
 
+    // Sparse mode can recover a flight code in a separate itinerary column.
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
+    const sparse = await worker.recognize(image)
+    const combined = data.text + '\n' + sparse.data.text
+    const combinedDetails = ticketDetails(combined)
+    if (combinedDetails.number && combinedDetails.date) return combined
+
     await worker.reinitialize('eng+kor')
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })
     const korean = await worker.recognize(image)
-    return data.text + '\n' + korean.data.text
+    return combined + '\n' + korean.data.text
   }
 
   try {

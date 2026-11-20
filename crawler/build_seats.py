@@ -18,11 +18,15 @@ import json
 import re
 from pathlib import Path
 
+if __package__:
+    from .seat_facilities import apply_facilities
+else:
+    from seat_facilities import apply_facilities
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ["koreanair", "airpremia", "trinity"]
 
 CLASS_NAMES = {"일등석": "F", "프레스티지석": "C", "프리미엄석": "V", "일반석": "Y"}
-SIZE_LABEL = {"F": "First", "C": "Prestige", "V": "Premium", "Y": "Economy"}
 
 
 def parse_pattern(pattern):
@@ -75,7 +79,7 @@ def facility_rows(text, keyword):
     return found
 
 
-def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.koreanair.com"):
+def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.koreanair.com", upper_rows=frozenset()):
     fix = fix or {}
     text = item["text"]
     joined = " ".join(text)
@@ -134,16 +138,28 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
     # 5) 좌석 생성
     all_rows = sorted({r for s, e in ranges.values() for r in range(s, e + 1)})
     first_row, last_row = (all_rows[0], all_rows[-1]) if all_rows else (0, 0)
-    seats = []
-    cabin_rows = []  # 화면 표시용: 열마다 복도로 나뉜 좌석 묶음
-    for cls, (start, end) in ranges.items():
+
+    def class_rows(cls, start, end):
         rows = list(range(start, end + 1))
         listed = [r for r in rows if r in listed_rows]
         if cls in fix.get("class_rows", {}):
-            rows = sorted(fix["class_rows"][cls])
-        elif listed:
-            # 열별 배열이 명시된 등급은 명시된 열만 존재한다(예: 13열 없음)
-            rows = listed
+            return sorted(fix["class_rows"][cls]), listed
+        # 열별 배열이 명시된 등급은 명시된 열만 존재한다(예: 13열 없음)
+        return (listed or rows), listed
+
+    # 비상구 열: 'N열 앞 좌/우' 는 N열, 'N열 뒤 좌/우' 는 같은 층에서 N열 바로 다음 열이 비상구(문)에 바로 닿는 열이다
+    existing = sorted({r for c, (s, e) in ranges.items() for r in class_rows(c, s, e)[0]})
+    deck = lambda r: 2 if r in upper_rows else 1
+    exit_rows = set(exit_front_rows)
+    for n in exit_back_rows:
+        after = [r for r in existing if r > n and deck(r) == deck(n)]
+        if after:
+            exit_rows.add(after[0])
+
+    seats = []
+    cabin_rows = []  # 화면 표시용: 열마다 복도로 나뉜 좌석 묶음
+    for cls, (start, end) in ranges.items():
+        rows, listed = class_rows(cls, start, end)
         base = patterns.get(cls)
         if not base and not listed:
             issues.append(f"{cls} 등급 배열 정보 없음")
@@ -159,7 +175,7 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
                 key = (row, letter)
                 # 비상구는 동체 양옆에 있으므로 비상구 열 좌석은 창가 쪽 묶음만 해당한다
                 nonempty = [g for g in groups if g]
-                exit_seat = row in exit_front_rows and (letter in nonempty[0] or letter in nonempty[-1])
+                exit_seat = row in exit_rows and (letter in nonempty[0] or letter in nonempty[-1])
                 traits = {
                     "cabin_class": cls,
                     **seat_position(letter, groups),
@@ -177,7 +193,8 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
                     restrictions["disabled_designated"] = True
                 if key in restricted:
                     restrictions["restricted_seat"] = True
-                if exit_seat and cls == "Y":
+                # 비상구 좌석 이용 조건(연령·비상시 협조 등)은 등급과 상관없이 비상구 열 좌석 모두에 적용된다
+                if exit_seat:
                     restrictions["exit_row_requirements"] = True
                 seats.append({
                     "seat_number": f"{row}{letter}",
@@ -223,187 +240,6 @@ UPPER_DECK = {
     "koreanair:a380/800-407": set(range(7, 24)),
     "koreanair:a380/800-495": set(range(7, 25)) | set(range(70, 84)),
 }
-FACILITY_TYPES = {"lavatory", "lavatory_accessible", "galley", "exit", "bassinet"}
-# 날개 위 창문형 비상구가 있는 단일 통로 기종. 객실 중간의 출구는 비상구라 하차용 출입문 점수에서 뺀다.
-OVERWING_AIRCRAFT = ("B737", "A220", "A321neo")
-# 앞문 하나로 모두 내리는 협동체
-NARROWBODY_AIRCRAFT = ("B737", "A220", "A321")
-# 점수를 매기는 등급: 일반석(Y)과 프리미엄석(V, 에어프레미아 와이드 프리미엄 포함)
-TARGET_CLASSES = {"Y", "V"}
-
-
-def proximity_score(rows_away):
-    """바로 옆 열(0.5열 거리)이면 100점, 한 열 멀어질 때마다 20점씩 깎는다. 5.5열 이상이면 0점."""
-    if rows_away is None:
-        return None
-    return max(0, min(100, round(100 - 20 * (rows_away - 0.5))))
-
-
-def parse_facilities(entries, deck):
-    """'lavatory 56| L B' → {'type','after_row','before_row','side','deck','near_letters'}"""
-    out = []
-    for e in entries:
-        parts = e.split(" ")
-        if len(parts) < 3 or parts[0] not in FACILITY_TYPES:
-            continue
-        a, b = (parts[1].split("|") + [""])[:2]
-        out.append({"type": parts[0], "after_row": int(a) if a.isdigit() else None,
-                    "before_row": int(b) if b.isdigit() else None, "side": parts[2], "deck": deck,
-                    "near_letters": parts[3] if len(parts) > 3 else ""})
-    return out
-
-
-def apply_facilities(layout, entries_by_deck, use_image_bassinet, upper_rows):
-    """시설 위치를 붙이고, 좌석마다 화장실·출입문까지의 거리(열 수)와 근접 점수를 계산한다."""
-    facilities = []
-    for deck, entries in entries_by_deck.items():
-        facilities += parse_facilities(entries, deck)
-    # 같은 자리에 같은 종류가 여러 칸으로 잡힌 것은 하나로 합친다
-    seen, uniq = set(), []
-    for f in facilities:
-        k = (f["type"], f["after_row"], f["before_row"], f["side"], f["deck"])
-        if k not in seen:
-            seen.add(k)
-            uniq.append(f)
-    facilities = uniq
-
-    deck_of = lambda row: 2 if row in upper_rows else 1
-    rows_by_deck = {}
-    for r in layout["cabin_rows"]:
-        rows_by_deck.setdefault(deck_of(r["row"]), []).append(r["row"])
-    index = {d: {row: i for i, row in enumerate(rows)} for d, rows in rows_by_deck.items()}
-
-    def position(f):
-        idx = index.get(f["deck"], {})
-        a, b = f["after_row"], f["before_row"]
-        if a in idx and b in idx:
-            return (idx[a] + idx[b]) / 2
-        if b in idx:
-            return idx[b] - 0.5
-        if a in idx:
-            return idx[a] + 0.5
-        return None
-
-    for f in facilities:
-        f["position"] = position(f)
-    # 단일 통로 기종의 객실 중간 출구는 날개 위 비상구(overwing_exit)로 구분한다
-    if layout["seat_layout"]["aircraft_type"].startswith(OVERWING_AIRCRAFT):
-        for f in facilities:
-            if f["type"] == "exit" and f["after_row"] is not None and f["before_row"] is not None:
-                f["type"] = "overwing_exit"
-
-    # 벽 바로 뒤 좌석(bulkhead): 등급별 첫 열, 또는 바로 앞에 화장실·갤리가 있는 열의 같은 쪽 좌석 묶음
-    bulkhead = set()
-    first_of_class = {}
-    for r in layout["cabin_rows"]:
-        first_of_class.setdefault((r["cabin_class"], deck_of(r["row"])), r)
-    for r in first_of_class.values():
-        bulkhead |= {f"{r['row']}{x}" for g in r["groups"] for x in g if x != "."}
-    rows_sorted = [r for r in layout["cabin_rows"]]
-    for i, r in enumerate(rows_sorted):
-        groups = [g for g in r["groups"] if g]
-        walls = [f for f in facilities if f["type"] in ("lavatory", "lavatory_accessible", "galley")
-                 and (f["before_row"] == r["row"] or (i > 0 and f["after_row"] == rows_sorted[i - 1]["row"]))]
-        for f in walls:
-            pick = groups[:1] if f["side"] == "L" else groups[-1:] if f["side"] == "R" else groups[1:-1] or groups
-            bulkhead |= {f"{r['row']}{x}" for g in pick for x in g if x != "."}
-        # 앞 열에 없던 좌석(빈 자리 바로 뒤)도 벽 바로 뒤 좌석이다
-        if i > 0:
-            prev = set("".join(rows_sorted[i - 1]["groups"]).replace(".", ""))
-            bulkhead |= {f"{r['row']}{x}" for x in "".join(r["groups"]).replace(".", "") if x not in prev}
-
-    # 요람: 이미지 아이콘 기준일 때는 아이콘 바로 뒤 열에서 아이콘과 같은 좌석 묶음을 요람 좌석으로 본다
-    image_bassinet = set()
-    if use_image_bassinet:
-        groups_by_row = {r["row"]: r["groups"] for r in layout["cabin_rows"]}
-        for f in facilities:
-            if f["type"] == "bassinet" and f["before_row"] in groups_by_row and f["near_letters"]:
-                letter = f["near_letters"][-1]
-                for g in groups_by_row[f["before_row"]]:
-                    if letter in g:
-                        image_bassinet |= {f"{f['before_row']}{x}" for x in g if x != "."}
-
-    # 점수는 주 고객인 일반석·프리미엄석(이코노미급)만 매긴다. 비즈니스·일등석은 하차·화장실·공간이 이미 보장된다.
-    # 거리는 이코노미급 열만 세서 계산한다(비즈니스 승객은 먼저 내리므로 그 열 수는 세지 않는다).
-    class_of = {r["row"]: r["cabin_class"] for r in layout["cabin_rows"]}
-    target = {d: [row for row in rows if class_of[row] in TARGET_CLASSES] for d, rows in rows_by_deck.items()}
-    target_index = {d: {row: i for i, row in enumerate(rows)} for d, rows in target.items()}
-
-    def target_position(f):
-        """시설 위치를 이코노미급 열 기준 위치로 바꾼다. 이코노미급 열보다 앞에 있으면 -0.5(첫 열 바로 앞)."""
-        if f["position"] is None or not target.get(f["deck"]):
-            return None
-        full = index[f["deck"]]
-        return sum(1 for row in target[f["deck"]] if full[row] < f["position"]) - 0.5
-
-    narrowbody = layout["seat_layout"]["aircraft_type"].startswith(NARROWBODY_AIRCRAFT)
-    premium_lav_allowed = narrowbody and layout["seat_layout"]["airline_code"] == "KE"
-
-    def deplaning_door(deck, cls):
-        """그 등급이 내리는 문.
-        - 협동체(B737·A220·A321): 앞문 하나로 모두 내린다.
-        - 광동체: 그 등급 구역 바로 앞의 문. 그 문 뒤에 아직 비즈니스·일등석 열이 있으면(문이 상위 클래스 구역 안)
-          이코노미는 자기 구역 안의 첫 문으로 내린다(예: 대한항공 777-300 은 L1·L2가 비즈니스 구역이라 L3).
-        맨 뒷문(뒤에 좌석이 없는 문)은 하차에 쓰지 않는다."""
-        first = index[deck][min(r for r in rows_by_deck[deck] if class_of[r] == cls)]
-        doors, seen = [], set()
-        for f in sorted((f for f in facilities if f["type"] == "exit" and f["deck"] == deck and f["position"] is not None),
-                        key=lambda f: f["position"]):
-            if f["position"] not in seen:
-                seen.add(f["position"])
-                doors.append(f)
-        if not doors:
-            return None
-        if narrowbody:
-            return doors[0]
-        before = [f for f in doors if f["position"] < first]
-        door = before[-1] if before else doors[0]
-        premium_behind = any(door["position"] < index[deck][r] < first and class_of[r] not in TARGET_CLASSES
-                             for r in rows_by_deck[deck])
-        if premium_behind:
-            inside = [f for f in doors if f["position"] > first and f["before_row"] is not None]
-            if inside:
-                door = inside[0]
-        return door
-
-    # 화장실은 실제로 걸어가는 거리라 비즈니스 구역 열도 센다(앞쪽 이코노미 승객은 비즈니스 앞 화장실을 쓴다).
-    for s in layout["seats"]:
-        row = int(re.match(r"\d+", s["seat_number"]).group())
-        d = deck_of(row)
-        lav_premium = False
-        if row not in target_index[d]:
-            lav = ext = None
-        else:
-            # 화장실도 이코노미급 열만 센다. 기내에서 비즈니스 구역 몇 줄 걷는 건 부담이 거의 없고 자리 위치가 중요하다.
-            # 비즈니스 구역 앞 화장실은 항공사에 따라 상위 클래스 전용일 수 있어 lavatory_may_be_premium 으로 표시한다.
-            i = target_index[d][row]
-            def in_front_of_premium(f):
-                return any(f["position"] < index[d][r] and class_of[r] not in TARGET_CLASSES for r in rows_by_deck[d])
-            # 광동체는 이코노미와 비즈니스 구역 사이가 막혀 있어 비즈니스 쪽 화장실을 못 쓴다.
-            # 대한항공 협동체만 비즈니스 앞 화장실을 이코노미 승객도 쓸 수 있다고 본다.
-            # 거리가 같으면 이코노미 쪽 화장실을 우선한다.
-            lavs = [(abs(i - target_position(f)), in_front_of_premium(f)) for f in facilities
-                    if f["type"] in ("lavatory", "lavatory_accessible") and f["deck"] == d and target_position(f) is not None
-                    and (premium_lav_allowed or not in_front_of_premium(f))]
-            if lavs:
-                dist, lav_premium = min(lavs)
-                lav = round(dist, 1)
-            else:
-                lav = None
-            # 하차는 탑승교가 붙는 왼쪽 앞쪽 문 하나로 한다. 앞문(L1)은 상위 클래스용이고,
-            # 각 등급은 자기 구역 바로 앞(또는 구역 안 첫) 문으로 내린다. 뒷문·중간 문은 점수에 넣지 않는다.
-            door = deplaning_door(d, class_of[row])
-            ext = round(abs(target_index[d][row] - target_position(door)), 1) if door else None
-        s["traits"].update({
-            "lavatory_rows": lav, "lavatory_score": proximity_score(lav),
-            "lavatory_may_be_premium": lav_premium,
-            "exit_door_rows": ext, "exit_door_score": proximity_score(ext),
-            "deck": d,
-            "bulkhead": s["seat_number"] in bulkhead,
-        })
-        if use_image_bassinet:
-            s["traits"]["bassinet"] = s["seat_number"] in image_bassinet
-    layout["facilities"] = [{k: v for k, v in f.items() if k != "near_letters"} for f in facilities]
 
 
 def build(name):
@@ -415,7 +251,8 @@ def build(name):
     detected = json.loads(fac_path.read_text(encoding="utf-8")) if fac_path.exists() else {}
     airline_code = raw.get("airline_code", "KE")
     image_base = raw.get("image_base", "https://www.koreanair.com")
-    layouts = [parse_layout(item, corrections.get(item["variant"]), airline_code, image_base) for item in raw["layouts"]]
+    layouts = [parse_layout(item, corrections.get(item["variant"]), airline_code, image_base,
+                            upper_rows=UPPER_DECK.get(f"{name}:{item['variant']}", set())) for item in raw["layouts"]]
     for item, layout in zip(raw["layouts"], layouts):
         v = item["variant"]
         by_deck = {1: detected[v]["fac"]} if v in detected else {}
@@ -433,6 +270,7 @@ def build(name):
                              ("공식 배치도의 비상구 좌석 표시" if name == "airpremia" else "배치도 좌석 색 해석(공식 범례 없음)"),
             "front_preferred": "공식 좌석 설명문" if name == "koreanair" else
                                ("없음" if name == "airpremia" else "배치도 좌석 색 해석(공식 범례 없음)"),
+            "engine_noise": "기종별 엔진 위치를 문·날개 위 비상구 위치로 근사(±2열 오차 가능), 엔진 앞쪽일수록 조용함",
         }
     out = {"airline_code": airline_code, "airline_name": raw.get("airline_name", "대한항공"),
            "source": raw["source"], "collected_at": raw["collected_at"], "layouts": layouts}

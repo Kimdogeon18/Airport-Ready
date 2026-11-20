@@ -1,24 +1,131 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../auth/useAuth.js'
 import Panel from '../components/Panel.jsx'
+import { alertLabels, notificationChannels, notificationRequest } from './notificationApi.js'
 
-const alerts = [
-  '온라인 체크인',
-  '공항으로 출발할 시간',
-  '좌석 추천',
-  '항공편 변경',
-]
+const koreaTime = new Intl.DateTimeFormat('ko-KR', {
+  month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul',
+})
 
-export default function AlertSettings() {
+export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
+  const { user, loading } = useAuth()
+  const [alerts, setAlerts] = useState([])
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [type, setType] = useState('checkin')
+  const [checkedAt, setCheckedAt] = useState(Date.now)
+  const canScheduleDeparture = Date.parse(recommendedLeaveAt) > checkedAt
+
+  useEffect(() => {
+    if (!user) return
+    const controller = new AbortController()
+    notificationRequest('', { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setAlerts(data) })
+      .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [user])
+
+  async function changeAlert(action, message) {
+    setPending(true)
+    setError('')
+    setNotice('')
+    try {
+      await action()
+      setAlerts(await notificationRequest())
+      setNotice(message)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  function save(event) {
+    event.preventDefault()
+    const now = Date.now()
+    setCheckedAt(now)
+    if (type === 'departure' && !(Date.parse(recommendedLeaveAt) > now)) {
+      setError('권장 출발시간을 다시 계산해 주세요.')
+      return
+    }
+    const consent = new FormData(event.currentTarget).has('consent')
+    void changeAlert(() => notificationRequest('/flight', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        flight_number: flight.flight_number,
+        flight_date: search.departure_date,
+        departure_airport: flight.departure_airport,
+        arrival_airport: flight.arrival_airport || null,
+        scheduled_departure: flight.scheduled_departure,
+        terminal: flight.terminal || null,
+        gate: flight.gate ? String(flight.gate) : null,
+        notification_type: type,
+        recommended_leave_at: type === 'departure' ? recommendedLeaveAt : undefined,
+        receive_consent: consent,
+      }),
+    }), '알림을 예약했어요.')
+  }
+
+  if (loading) return <p role="status">로그인 상태를 확인하고 있어요.</p>
+  if (!user) return <Panel title="여행 알림을 받으려면 로그인하세요"><a className="button" href="#login">로그인</a></Panel>
+
+  const schedulable = flight?.scheduled_departure && !flight.status?.includes('결항')
+  const active = alerts.filter(({ setting_status: status }) => status === 'active')
+
   return (
-    <Panel title="받을 알림">
-      {alerts.map((label) => (
-        <label className="option setting" key={label}>
-          {label}<input type="checkbox" />
-        </label>
-      ))}
-      <div className="actions">
+    <>
+      <Panel title="알림 예약">
+        {schedulable ? (
+          <form onSubmit={save}>
+            <p className="field-help">{flight.flight_number} · {search.departure_date} · {flight.departure_airport} 출발</p>
+            <label>알림 종류
+              <select value={type} disabled={pending} onChange={(event) => {
+                setType(event.target.value)
+                setCheckedAt(Date.now())
+              }}>
+                {Object.entries(alertLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            {type === 'departure' && (
+              canScheduleDeparture ? <p className="field-help">권장 출발 {koreaTime.format(new Date(recommendedLeaveAt))}</p>
+                : <div>
+                  <p className="field-help">{recommendedLeaveAt
+                    ? '계산한 출발시간이 지났어요. 출발시간을 다시 확인해 주세요.'
+                    : '권장 출발시간을 먼저 계산하면 알림을 예약할 수 있어요.'}</p>
+                  <a className="button secondary" href="#departure">권장 출발시간 계산하기</a>
+                </div>
+            )}
+            {type === 'checkin' && <p className="field-help">항공사별 체크인 시작 기준으로 예약해요.</p>}
+            <p className="field-help">앱의 받은 알림에서 확인할 수 있어요. 외부 발송 설정과 수신 권한이 있으면 카카오톡 또는 이메일로도 보내요.</p>
+            <label className="option"><input name="consent" type="checkbox" required disabled={pending} /> 이 알림을 받는 데 동의해요</label>
+            <button className="button" type="submit" disabled={pending || (type === 'departure' && !canScheduleDeparture)}>알림 예약</button>
+          </form>
+        ) : (
+          <a className="button secondary" href={search?.flights.length ? '#result' : '#flight'}>항공편 선택하기</a>
+        )}
+        {error && <p className="flight-error" role="alert">{error}</p>}
+        {notice && <p className="field-help" role="status">{notice}</p>}
+      </Panel>
+      <Panel title="예약된 알림">
+        {active.length ? (
+          <ul className="travel-alert-list">
+            {active.map((alert) => (
+              <li key={alert.notification_id}>
+                <div>
+                  <strong>{alertLabels[alert.notification_type]}</strong>
+                  <p className="muted">{alert.flight_number} · {alert.scheduled_at ? koreaTime.format(new Date(alert.scheduled_at)) : '운항 정보 변경 시'} · {notificationChannels[alert.delivery_method]}</p>
+                </div>
+                <button className="button secondary" type="button" disabled={pending} onClick={() => changeAlert(
+                  () => notificationRequest('/' + alert.notification_id, { method: 'DELETE' }), '알림을 취소했어요.',
+                )}>취소</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="field-help">예약된 알림이 없어요.</p>}
         <a className="button secondary" href="#inbox">받은 알림 보기</a>
-      </div>
-      <p className="field-help alert-note">알림 설정 저장은 준비 중이에요.</p>
-    </Panel>
+      </Panel>
+    </>
   )
 }

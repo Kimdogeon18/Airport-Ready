@@ -1,10 +1,10 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 import re
 
 from .external import iiac, kac
 from .external.common import ExternalApiError
+from .time_utils import KOREA_TIME, clock
 
-KOREA_TIME = timezone(timedelta(hours=9))
 AIRLINES = {"KE": "대한항공", "TW": "트리니티항공", "YP": "에어프레미아"}
 FLIGHT_NUMBER_PATTERN = re.compile(r"([A-Z0-9]{2})([0-9]{1,4})([A-Z]?)")
 
@@ -29,16 +29,6 @@ def lookup_numbers(value: str) -> tuple[str, ...]:
     airline, digits, suffix = match.groups()
     unpadded = str(int(digits))
     return tuple(dict.fromkeys((number, airline + unpadded.zfill(3) + suffix, airline + unpadded + suffix)))
-
-
-def clock(value) -> str | None:
-    text = str(value or "").strip().replace(":", "")
-    if not text.isdigit() or len(text) not in (3, 4):
-        return None
-    text = text.zfill(4)
-    if int(text[:2]) > 23 or int(text[2:]) > 59:
-        return None
-    return f"{text[:2]}:{text[2:]}"
 
 
 def result(number, departure, arrival, scheduled, source, airline=None, **details):

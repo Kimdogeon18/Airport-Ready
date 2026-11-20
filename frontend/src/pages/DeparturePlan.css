@@ -230,9 +230,45 @@
   .departure-register { margin-left: 0; }
 }
 
-@media (max-width: 400px) {
+@media (max-width: 680px) {
+  .departure-plan { gap: 14px; }
+  .departure-airport { display: grid; grid-template-columns: auto minmax(0, 1fr); border-radius: 12px; }
+  .departure-register { grid-column: 2; justify-self: start; }
+  .departure-form { gap: 10px; }
+  .departure-form > .button { justify-self: stretch; }
   .departure-fields { grid-template-columns: 1fr; gap: 0; }
-  .departure-dialog-header, .departure-dialog > form { padding: 16px; }
+  .departure-place { gap: 8px; margin-bottom: 12px; }
+  .departure-place .clearable-field { margin-bottom: 0; }
+  .departure-actions > .button { flex: 1 1 auto; }
+  .departure-dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 12px);
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+    overscroll-behavior: contain;
+  }
+  .departure-dialog-header { padding: 14px 16px; }
+  .departure-dialog-header p { word-break: keep-all; }
+  .departure-dialog > form { padding: 14px 16px 0; }
+  .departure-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    margin-inline: -16px;
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+    background: white;
+  }
+  .departure-dialog-actions > .button:last-child { flex: 1; }
+  .departure-result, .departure-transit { padding: 14px; }
+  .departure-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .departure-times dd { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 400px) {
+  .departure-transit-steps li { column-gap: 6px; }
+}
+
+@media (max-width: 360px) {
   .departure-option-group > .option { grid-template-columns: auto minmax(0, 1fr); }
   .departure-option-group > .option .departure-option-detail { grid-column: 2; }
 }

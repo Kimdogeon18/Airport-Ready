@@ -5,7 +5,7 @@
 
 ## 가장 빠른 방법: SQL 파일 하나로 MySQL 에 넣기
 
-`airport_ready_mysql.sql` 하나에 테이블 13개 + 공항 6개 + 좌석 배치 37개 + 좌석 10,096개가 다 들어 있다.
+`airport_ready_mysql.sql`에는 최신 Alembic 스키마, 공항 6개, 좌석 배치 37개와 좌석 10,096개가 들어 있다.
 `airport_ready` 데이터베이스를 새로 만든다(이미 있으면 **지우고** 다시 만든다).
 
 - MySQL Workbench: File > Open SQL Script 로 열고 번개(⚡) 버튼으로 실행 → 마지막 줄에 `layouts 37, seats 10096` 이 나오면 성공
@@ -17,7 +17,7 @@ CREATE USER 'airport'@'localhost' IDENTIFIED BY '비밀번호';
 GRANT ALL PRIVILEGES ON airport_ready.* TO 'airport'@'localhost';
 ```
 `.env` 의 `DATABASE_URL` 에 그 비밀번호를 넣으면 된다. 이 파일로 넣어도 `alembic_version` 이 들어 있어서 이후 스키마 변경은 `alembic upgrade head` 로 이어서 할 수 있다.
-좌석 데이터를 다시 만들었으면 `python scripts/export_mysql_sql.py` 로 SQL 파일을 다시 만든다.
+스키마나 좌석 데이터를 갱신한 뒤 `python scripts/export_mysql_sql.py`로 두 MySQL 파일을 다시 만든다.
 
 참고: Windows 에서 MySQL 을 한글·공백이 들어간 폴더(예: `바탕 화면`)에 두면 서버가 경로를 못 읽어 켜지지 않는다. 영문 경로에 두거나 `mklink /J C:\Users\<나>\mysql-xxx "<한글 폴더>"` 처럼 영문 정션을 만들어 그 경로로 실행한다.
 PyMySQL 로 MySQL 8 에 접속하려면 `cryptography` 패키지가 필요하다(`requirements.txt` 에 포함).
@@ -39,7 +39,7 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 | 파일 | 내용 |
 |---|---|
 | `app/database.py` | DB 연결, `get_db()` (FastAPI `Depends` 용) |
-| `app/models.py` | 13개 테이블 모델 + 클래스 명세서의 메서드 (`is_valid`, `revoke`, `mark_stale` 등) |
+| `app/models.py` | 테이블 모델과 관련 동작 (`is_valid`, `revoke`, `mark_stale` 등) |
 | `alembic/versions/` | 스키마 변경 기록 (마이그레이션) |
 | `schema_mysql.sql` | MySQL 용 `CREATE TABLE` 문 (참고용, Alembic 이 만든 것) |
 | `scripts/seed.py` | 초기 데이터 넣기 |

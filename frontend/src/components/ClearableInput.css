@@ -29,3 +29,8 @@
 }
 
 .clearable-input button:hover:not(:disabled) { background: #e7f2fc; color: var(--ink); }
+
+@media (max-width: 680px) {
+  .panel .clearable-input input[type='text'] { padding-inline-end: 48px; }
+  .clearable-input button { width: 44px; height: 44px; inset-inline-end: 2px; }
+}

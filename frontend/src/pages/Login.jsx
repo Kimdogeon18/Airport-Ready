@@ -1,7 +1,31 @@
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/useAuth.js'
-import Panel from '../components/Panel.jsx'
+import Icon from '../components/Icon.jsx'
+import './Login.css'
+
+function GoogleSignIn({ clientId, onSuccess, onError, onScriptLoadError }) {
+  const container = useRef(null)
+  const [width, setWidth] = useState(0)
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(Math.floor(entry.contentRect.width))
+    })
+    observer.observe(container.current)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div className="login-google" ref={container}>
+      {width > 0 && (
+        <GoogleOAuthProvider clientId={clientId} locale="ko" onScriptLoadError={onScriptLoadError}>
+          <GoogleLogin key={width} text="signin_with" width={width} onSuccess={onSuccess} onError={onError} />
+        </GoogleOAuthProvider>
+      )}
+    </div>
+  )
+}
 
 export default function Login() {
   const { user, loading, sessionError, loginWithGoogle, logout } = useAuth()
@@ -42,37 +66,45 @@ export default function Login() {
   }
 
   return (
-    <Panel title={user ? '내 계정' : '계정 로그인'}>
-      <div className="login-fields">
+    <section className="login-screen" aria-labelledby="login-title">
+      <div className="login-card">
+        <div className="login-heading">
+          <span className="icon-wrap"><Icon name="plane" size={24} /></span>
+          <h1 id="login-title">{user ? '내 계정' : '로그인'}</h1>
+        </div>
         {loading ? <p role="status">로그인 상태를 확인하고 있어요.</p> : user ? (
-          <>
-            <p><strong>{user.display_name || user.email || 'Airport Ready 사용자'}</strong></p>
-            <p className="muted">{user.auth_provider === 'kakao' ? '카카오' : 'Google'} 계정으로 로그인했어요.</p>
+          <div className="login-account">
+            <div>
+              <p className="login-name">{user.display_name || user.email || 'Airport Ready 사용자'}</p>
+              <p className="login-note">{user.auth_provider === 'kakao' ? '카카오' : 'Google'} 계정으로 로그인했어요.</p>
+            </div>
             <button className="button secondary" type="button" disabled={pending}
               onClick={() => changeSession(logout, '로그아웃하지 못했어요. 다시 시도하세요.')}>로그아웃</button>
-          </>
-        ) : config && (
+          </div>
+        ) : config ? (
           <div className="login-providers" aria-busy={pending}>
             {config.google_client_id ? (
-              <GoogleOAuthProvider clientId={config.google_client_id}>
-                <GoogleLogin
-                  locale="ko"
-                  onSuccess={({ credential }) => changeSession(
-                    () => loginWithGoogle(credential), 'Google 로그인에 실패했어요. 다시 시도하세요.',
-                  )}
-                  onError={() => setError('Google 로그인 창을 열지 못했어요.')}
-                />
-              </GoogleOAuthProvider>
-            ) : <p className="muted">Google 로그인 설정이 필요해요.</p>}
+              <GoogleSignIn
+                clientId={config.google_client_id}
+                onScriptLoadError={() => setError('Google 로그인 연결을 불러오지 못했어요. 새로고침한 뒤 다시 시도해 주세요.')}
+                onSuccess={({ credential }) => changeSession(
+                  () => loginWithGoogle(credential), 'Google 로그인에 실패했어요. 다시 시도하세요.',
+                )}
+                onError={() => setError('Google 로그인 창을 열지 못했어요.')}
+              />
+            ) : <p className="login-note">현재 Google 로그인을 사용할 수 없어요.</p>}
             {config.kakao_login ? (
-              <a className="button login-kakao" href="/api/auth/kakao/login?next=%2F%23login">카카오로 로그인</a>
-            ) : <p className="muted">카카오 로그인 설정이 필요해요.</p>}
+              <a className="login-kakao" href="/api/auth/kakao/login?next=%2F%23login">
+                <Icon name="chat" size={18} />
+                <span>카카오로 로그인</span>
+              </a>
+            ) : <p className="login-note">카카오 로그인 설정이 필요해요.</p>}
           </div>
-        )}
+        ) : !error && <p role="status">로그인 방법을 불러오고 있어요.</p>}
         {(error || (sessionError && !user)) && (
           <p className="login-error" role="alert">{error || '서버에서 로그인 상태를 확인하지 못했어요.'}</p>
         )}
       </div>
-    </Panel>
+    </section>
   )
 }

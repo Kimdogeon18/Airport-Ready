@@ -2,6 +2,8 @@ import Icon from './Icon.jsx'
 import { tools } from '../navigation.js'
 import './TravelSection.css'
 
+const shortLabels = { flight: '항공편', departure: '출발시간' }
+
 export default function TravelSection({ title, active, step, description, children }) {
   const isGuided = step !== undefined
 
@@ -14,10 +16,16 @@ export default function TravelSection({ title, active, step, description, childr
             <a
               key={id}
               href={id === 'flight' && !isGuided ? '#home' : '#' + id}
+              aria-label={label}
               aria-current={id === active ? (isGuided ? 'step' : 'page') : undefined}
             >
               <Icon name={icon} size={20} />
-              <span>{label}</span>
+              {shortLabels[id] ? (
+                <>
+                  <span className="registration-nav-full">{label}</span>
+                  <span className="registration-nav-short">{shortLabels[id]}</span>
+                </>
+              ) : <span>{label}</span>}
             </a>
           ))}
         </nav>}

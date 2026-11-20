@@ -162,6 +162,9 @@ class SeatLayout(Base):
     facilities: Mapped[list | None] = mapped_column(
         JSON, comment="화장실·갤리·출입문·요람 위치 목록 (type, after_row, before_row, side, deck, position)")
     data_sources: Mapped[dict | None] = mapped_column(JSON, comment="좌석 특성 항목별 출처")
+    display_name: Mapped[str | None] = mapped_column(String(60))
+    cabin_rows: Mapped[list | None] = mapped_column(JSON)
+    engine_position: Mapped[float | None] = mapped_column()
 
     seats: Mapped[list["Seat"]] = relationship(back_populates="layout", cascade="all, delete-orphan")
 
@@ -187,6 +190,20 @@ class Seat(Base):
     def has_trait(self, name: str) -> bool:
         """확인된 좌석 특성 여부만 본다. 예약 가능 여부는 판정하지 않는다."""
         return bool(self.traits and self.traits.get(name))
+
+
+class AircraftRegistration(Base):
+    """확인 근거와 날짜를 포함한 기체 등록번호별 좌석 배치."""
+    __tablename__ = "aircraft_registrations"
+    __table_args__ = MYSQL_ARGS
+
+    registration: Mapped[str] = mapped_column(String(10), primary_key=True)
+    airline_code: Mapped[str] = mapped_column(String(3))
+    layout_id: Mapped[int] = mapped_column(ForeignKey("seat_layouts.layout_id", ondelete="CASCADE"), index=True)
+    source: Mapped[str | None] = mapped_column(Text)
+    verified_on: Mapped[date | None] = mapped_column(Date)
+
+    layout: Mapped[SeatLayout] = relationship()
 
 
 # ---------------------------------------------------------------- 여행·항공편

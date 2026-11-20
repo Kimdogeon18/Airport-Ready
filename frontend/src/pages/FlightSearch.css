@@ -17,5 +17,21 @@
 .flight-search-actions .field-help, .flight-search .upload > * { margin: 0; }
 .flight-error { margin-top: 12px; color: #a62c22; font-size: 14px; }
 @media (max-width: 480px) {
-  .flight-fields { grid-template-columns: 1fr; }
+  .flight-method { margin-bottom: 14px; }
+  .method-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .method-options .method-option { margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.35; min-height: 50px; }
+  .method-option:has(input:checked) { border-color: #7ba4cb; background: #edf6ff; }
+  .flight-fields { grid-template-columns: 1fr; gap: 0; }
+  .registration-desk .flight-query-ticket { gap: 12px; }
+  .flight-search-actions { margin-top: 12px; }
+  .flight-search-actions .button { width: 100%; }
+  .flight-search .upload input::file-selector-button {
+    min-height: 40px;
+    margin-inline-end: 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: white;
+    color: var(--ink);
+    font: inherit;
+  }
 }

@@ -8,3 +8,12 @@
 .flight-result-details dt { color: var(--muted); font-size: 13px; }
 .flight-result-details dd { margin: 2px 0 0; font-weight: 650; }
 .flight-result > .field-help { margin: 12px 0 0; }
+
+@media (max-width: 680px) {
+  .flight-result { padding: 14px; }
+  .flight-result-heading { gap: 3px 8px; }
+  .flight-result-heading h2, .flight-result-route { font-size: 17px; overflow-wrap: anywhere; }
+  .flight-result-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; }
+  .flight-result-details dd { overflow-wrap: anywhere; }
+  .flight-result .actions .button { width: 100%; }
+}

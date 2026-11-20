@@ -1,35 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
+import { compactName, fetchFloorMap, findMapsWithPins, gateNumber, relevantPins } from '../airport/floorMaps.js'
 
 const quickSearch = ['환전', '약국', '화장실']
-
-function compactName(name) {
-  return name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-}
-
-function isAirlineCounter(pin, airline) {
-  if (!airline) return false
-  const name = compactName(pin.name)
-  const carrier = name
-    .replace(/^(?:항공사카운터|체크인카운터|탑승수속카운터|체크인|탑승수속)/, '')
-    .replace(/(?:항공사카운터|체크인카운터|탑승수속카운터|카운터|체크인|탑승수속)$/, '')
-  return carrier === airline
-    || (['티웨이항공', '트리니티항공'].includes(airline) && ['티웨이항공', '트리니티항공'].includes(carrier))
-}
-
-function gateNumber(value) {
-  const number = compactName(String(value ?? '')).replace(/^(?:탑승구|탑승게이트|boardinggate|gate)/, '')
-    .replace(/(?:번)?(?:탑승구|탑승게이트|boardinggate|gate)$/, '').replace(/번$/, '')
-  return /^\d+[a-z]?$/.test(number) ? number.replace(/^0+(?=\d)/, '') : ''
-}
-
-function relevantPins(pins, facility, airline, gate, departureEntrances) {
-  if (facility === 'check-in') return pins.filter((pin) => isAirlineCounter(pin, airline))
-  if (facility === 'gate') return pins.filter((pin) => gateNumber(pin.name) === gate)
-  if (departureEntrances) return pins.filter(({ name }) => name === '출발장 입구')
-  const label = /^(?:국내선|국제선)?(?:보안검색(?:장|대)?|securitycheck(?:point)?)(?:\d+)?$/
-  return pins.filter((pin) => label.test(compactName(pin.name)))
-}
 
 export default function AirportFloorMap({ airport, flight, facility }) {
   const [line, setLine] = useState(flight.flight_type || '')
@@ -61,15 +34,9 @@ export default function AirportFloorMap({ airport, flight, facility }) {
     if (!line || (gateMap && !gate)) return
     const controller = new AbortController()
 
-    async function loadFloor(id) {
-      const params = new URLSearchParams({ flight_type: line })
-      if (gateMap) params.set('gate_labels', 'true')
-      if (departureEntrances) params.set('departure_entrances', 'true')
-      if (id !== null) params.set('floor_id', id)
-      const response = await fetch(`/api/airports/${encodeURIComponent(code)}/facility-map?${params}`, { signal: controller.signal })
-      if (!response.ok) throw new Error('Airport floor map unavailable')
-      return response.json()
-    }
+    const loadFloor = (floorId) => fetchFloorMap({
+      code, line, gateMap, departureEntrances, floorId, signal: controller.signal,
+    })
 
     async function load() {
       try {
@@ -80,17 +47,10 @@ export default function AirportFloorMap({ airport, flight, facility }) {
           return
         }
 
-        const floors = knownFloor ? initial.floors.filter(({ name }) => name === knownFloor) : initial.floors
-        const results = await Promise.allSettled(floors.map(({ id }) =>
-          id === initial.floor_id ? initial : loadFloor(id)))
-        if (controller.signal.aborted) return
-        const maps = results.flatMap((result) => {
-          if (result.status !== 'fulfilled') return []
-          const map = result.value
-          const pins = relevantPins(map.pins, facility, airline, gate, departureEntrances)
-          return pins.length ? [{ ...map, pins }] : []
-        })
-        setFloorMatches({ maps, incomplete: results.some(({ status }) => status === 'rejected') })
+        const results = await findMapsWithPins(initial, loadFloor, knownFloor, (pins) =>
+          relevantPins(pins, facility, airline, gate, departureEntrances),
+        )
+        if (!controller.signal.aborted) setFloorMatches(results)
       } catch {
         if (!controller.signal.aborted) setError(true)
       }
@@ -117,12 +77,13 @@ export default function AirportFloorMap({ airport, flight, facility }) {
   const multipleCheckpoints = security && pins.length > 1
 
   useLayoutEffect(() => {
-    if (!zoomed || !locationPin || !viewport.current || !diagram.current) return
+    if (!zoomed || !viewport.current || !diagram.current) return
     const frame = viewport.current
     const plan = diagram.current
+    const horizontalCenter = locationPin ? (locationPin.left + locationPin.width / 2) / 100 : 0.5
     frame.scrollTo({
-      left: plan.clientWidth * (locationPin.left + locationPin.width / 2) / 100 - frame.clientWidth / 2,
-      top: plan.clientHeight * locationPin.top / 100 - frame.clientHeight / 2,
+      left: plan.clientWidth * horizontalCenter - frame.clientWidth / 2,
+      top: locationPin ? plan.clientHeight * locationPin.top / 100 - frame.clientHeight / 2 : 0,
     })
   }, [zoomed, locationPin])
 
@@ -227,8 +188,14 @@ export default function AirportFloorMap({ airport, flight, facility }) {
               ))}
             </ul>
           )}
-          {!focused && zoomed && (
-            <button type="button" className="button secondary" onClick={() => setZoomed(false)}>전체 지도 보기</button>
+          {!focused && !imageFailed && (
+            <button
+              type="button"
+              className={'button secondary airport-map-zoom-control' + (zoomed ? '' : ' is-overview')}
+              onClick={() => setZoomed(!zoomed)}
+            >
+              {zoomed ? '전체 지도 보기' : '층별 지도 확대'}
+            </button>
           )}
           {imageFailed ? (
             <p role="status" className="muted">층별 지도 이미지를 불러오지 못했어요.</p>

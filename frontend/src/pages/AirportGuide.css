@@ -231,6 +231,7 @@
 .airport-map-viewport.is-zoomed :is(.airport-floor-diagram, .airport-floor-plan) {
   width: 200%;
 }
+.airport-map-zoom-control.is-overview { display: none; }
 
 .airport-security-map-options {
   display: flex;
@@ -331,7 +332,18 @@
   background: #f2f7fc;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 680px) {
   .airport-guide-grid { grid-template-columns: 1fr; }
+  .airport-guide-trip { gap: 10px; margin-bottom: 16px; padding: 12px; }
   .airport-guide-trip .button { margin-left: 0; }
+  .airport-guide-item { min-height: 64px; padding: 12px; }
+  .airport-security-grid { gap: 8px; }
+  .airport-indoor-map { height: clamp(300px, 60svh, 520px); }
+  .airport-map-viewport:not(.is-zoomed) { overflow: clip; }
+  .airport-map-viewport.is-zoomed { max-height: 58svh; overscroll-behavior-inline: contain; }
+  .airport-map-viewport.is-zoomed :is(.airport-floor-diagram, .airport-floor-plan) { min-width: 540px; }
+  .airport-map-zoom-control, .airport-map-zoom-control.is-overview { display: inline-flex; margin-bottom: 8px; }
+  .airport-map-results button { min-height: 42px; text-align: start; }
+  .airport-map-counter-dot { width: 29px; height: 29px; }
+  .airport-map-counter-name { width: max-content; max-width: 9rem; white-space: normal; }
 }

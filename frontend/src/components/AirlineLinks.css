@@ -64,8 +64,13 @@
 }
 
 @media (max-width: 680px) {
-  .airline-links { width: 100%; }
-  .airline-grid { grid-template-columns: 1fr; gap: 12px; }
+  .airline-links { width: calc(100% - 2 * var(--mobile-gutter)); margin-top: 22px; }
+  .airline-links h2 { margin-bottom: 10px; font-size: 19px; }
+  .airline-grid { grid-template-columns: 1fr; gap: 8px; }
+  .airline-card { display: grid; grid-template-columns: minmax(88px, 28%) minmax(0, 1fr); min-height: 62px; }
+  .airline-card-logo { min-height: 0; padding: 8px; border-bottom: 0; border-inline-end: 1px solid var(--line); }
+  .airline-card-logo img { height: 36px; }
+  .airline-card-caption { gap: 4px 8px; padding: 10px 12px; font-size: 14px; }
 }
 
 @media (min-width: 921px) {

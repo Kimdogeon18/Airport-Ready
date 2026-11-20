@@ -27,9 +27,10 @@ const incheonPlaces = {
   T2: [
     { id: 44, name: '우리은행 환전소', location: '3층 일반구역 · B 체크인 카운터 근처' },
     { id: 903, name: '국민은행 환전소', location: '3층 일반구역 · L 체크인 카운터 근처' },
-    { id: 658, name: '프라임약국', location: '탑승구역 · 251번 탑승구 맞은편' },
+    { id: 458, name: '흡연실', location: '3층 일반구역 · 4~5번 출입구 근처' },
+    { id: 152, name: '흡연실', location: '3층 면세구역 · 264번 탑승구 근처' },
   ],
-  탑승동: [{ id: 3254, name: '성약국', location: '3층 중앙부' }],
+  탑승동: [{ id: 819, name: '흡연실', location: '3층 · 108번 탑승구 근처' }],
 }
 
 function kacAirport(name, site, menuId, airportId) {

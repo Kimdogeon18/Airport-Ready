@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field
 
 from .external.common import ExternalApiError
 from .external.kakao import car_route, transit_route
-from .flights import KOREA_TIME
 from .security import security_status
+from .time_utils import KOREA_TIME
 
 
 # Road-access points near the passenger terminals, in longitude/latitude order.

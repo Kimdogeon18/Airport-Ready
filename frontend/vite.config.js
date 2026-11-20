@@ -4,7 +4,14 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    // These dependencies are first used when a ticket is opened.
+    include: ['tesseract.js', 'pdfjs-dist'],
+  },
   server: {
+    headers: {
+      'Referrer-Policy': 'no-referrer-when-downgrade',
+    },
     proxy: {
       '/api': 'http://127.0.0.1:8000',
     },

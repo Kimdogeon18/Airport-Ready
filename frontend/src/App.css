@@ -100,6 +100,9 @@
 .option input { accent-color: var(--accent); }
 .setting { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .alert-note { margin: 10px 0 0; }
+.travel-alert-list { list-style: none; padding: 0; margin: 0 0 14px; }
+.travel-alert-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.travel-alert-body { white-space: pre-line; }
 fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 9px; margin: 12px 0 0; }
 .seat-options { padding: 0; border: 0; }
 .seat-options legend { margin-bottom: 7px; font-size: 14px; font-weight: 700; }
@@ -107,13 +110,6 @@ fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 9px; marg
 .seat-options .option:has(input:checked) { border-color: #659ac9; background: #edf6ff; }
 details { padding: 12px 0; border-bottom: 1px solid var(--line); }
 details summary { cursor: pointer; }
-.login-fields { display: grid; gap: 10px; }
-.login-fields > button { justify-self: start; }
-.login-providers { display: grid; gap: 12px; justify-items: start; }
-.login-providers .login-kakao { background: #fee500; border-color: #fee500; color: #191919; }
-.login-providers .login-kakao:hover { background: #f2d900; }
-.login-error { color: #a02a24; font-size: 14px; }
-.login-fields .field-help { margin: 0; text-align: center; }
 .panel + .button { margin-top: 14px; }
 .footer { display: flex; justify-content: space-between; gap: 12px; padding: 19px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
@@ -123,8 +119,18 @@ details summary { cursor: pointer; }
 }
 
 @media (max-width: 680px) {
-  .shell { width: calc(100% - 28px); }
-  .workspace { padding-top: 14px; }
+  :root { --mobile-gutter: clamp(12px, 4vw, 22px); }
+  .shell { width: calc(100% - 2 * var(--mobile-gutter)); }
+  .header-inner { min-height: 60px; gap: 10px; }
+  .brand { gap: 8px; font-size: 17px; }
+  .brand span { width: 34px; height: 34px; border-radius: 9px; }
+  .login { padding-inline: 12px; font-size: 14px; }
+  .workspace.travel-workspace { width: 100%; min-height: calc(100svh - 116px); padding-block: 0 24px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .panel { padding: 18px; }
+  .button { min-height: 46px; }
+  .option :is(input[type='checkbox'], input[type='radio']) { flex: none; width: 17px; height: 17px; margin: 0; }
+  .travel-alert-list li > div { min-width: 0; overflow-wrap: anywhere; }
+  .travel-alert-list li > .button { flex-shrink: 0; }
+  .footer { padding-block: 14px; }
 }

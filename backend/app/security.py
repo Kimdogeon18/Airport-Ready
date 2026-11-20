@@ -3,7 +3,7 @@ from datetime import datetime
 
 from .external import iiac, kac
 from .external.common import ExternalApiError
-from .flights import KOREA_TIME, clock
+from .time_utils import KOREA_TIME, clock
 
 KAC_AIRPORTS = {"GMP", "PUS", "CJU", "TAE", "CJJ"}
 TERMINAL_NUMBERS = {"T1": 1, "T2": 2}
