@@ -73,6 +73,7 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
       if (lookup.data?.flights.length === 0 && airportNumber !== flightNumber) {
         lookup = await fetchFlights(airportNumber, departureDate, controller.signal)
       }
+      if (controller.signal.aborted) return
       if (!lookup.data) {
         setError(lookup.status === 422
           ? '항공편명과 출발일을 확인해 주세요.'

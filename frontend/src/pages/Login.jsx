@@ -78,6 +78,7 @@ export default function Login() {
               <p className="login-name">{user.display_name || user.email || 'Airport Ready 사용자'}</p>
               <p className="login-note">{user.auth_provider === 'kakao' ? '카카오' : 'Google'} 계정으로 로그인했어요.</p>
             </div>
+            <a className="button" href="#trips">내 항공편 보기</a>
             <button className="button secondary" type="button" disabled={pending}
               onClick={() => changeSession(logout, '로그아웃하지 못했어요. 다시 시도하세요.')}>로그아웃</button>
           </div>

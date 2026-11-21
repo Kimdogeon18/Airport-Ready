@@ -31,10 +31,20 @@ def test_save_trip_converts_kst_to_utc_and_upserts(client):
     t = r.json()
     assert t["flight_number"] == "KE081" and t["airline_code"] == "KE"
     assert t["departure_at"].endswith("T01:30:00Z")          # 한국 10:30 = UTC 01:30
-    assert t["departure_airport"] == "ICN" and t["arrival_airport"] is None  # airports 에 없는 공항은 NULL
+    assert t["departure_airport"] == "ICN" and t["arrival_airport"] == "JFK"
     r2 = client.post("/api/trips", json={**flight_payload(hhmm="11:10"), "gate": "251"})
     assert r2.json()["trip_id"] == t["trip_id"] and r2.json()["gate"] == "251"  # 같은 편명·날짜 → 갱신
-    assert len(client.get("/api/trips").json()) == 1
+    trips = client.get("/api/trips").json()
+    assert len(trips) == 1 and trips[0]["arrival_airport"] == "JFK"
+
+
+def test_legacy_trip_without_destination_is_completed_on_resave(client):
+    login(client)
+    flight = flight_payload()
+    saved = client.post("/api/trips", json={**flight, "arrival_airport": None}).json()
+    updated = client.post("/api/trips", json=flight).json()
+    assert updated["trip_id"] == saved["trip_id"]
+    assert updated["arrival_airport"] == "JFK"
 
 
 def test_other_user_cannot_see_or_delete(client):

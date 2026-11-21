@@ -12,6 +12,8 @@ import './AirportGuide.css'
 const linkLabels = {
   'check-in': '공식 체크인 안내',
   security: '공식 출국장 현황',
+  gate: '공식 탑승구 안내',
+  facilities: '공식 편의시설 안내',
 }
 
 function OfficialLink({ href, children, secondary = false }) {
@@ -33,7 +35,10 @@ export default function AirportFacility({ flight, search, facility }) {
   const isIncheon = flight?.departure_airport === 'ICN'
   const securityMap = facility === 'security'
   const counterZones = facility === 'check-in' && floorPlan ? incheonCounterZones(airport.terminal, assignment) : []
-  const showIndoorMap = airport?.indoorMap && ['facilities', 'gate'].includes(facility)
+  const hasGateNumber = /^\d{1,3}[a-z]?$/i.test(String(assignment ?? '').trim())
+  const showIndoorMap = isIncheon && (facility === 'facilities'
+    ? airport.indoorMap
+    : facility === 'gate' && (airport.boardingMap || hasGateNumber))
   const mapLabel = airport?.floorPlan ? '공식 3층 안내도' : '공식 출국 절차 안내'
 
   return (
@@ -49,7 +54,7 @@ export default function AirportFacility({ flight, search, facility }) {
               ) : (
                 <p className="muted">조회 결과에 배정 정보가 없어요. 항공사나 공항 전광판에서 확인하세요.</p>
               )}
-              {flight.terminal === '탑승동' && (
+              {airport.boardingLocation === '탑승동' && (
                 <p className="muted">제1여객터미널에서 출국 수속을 마친 뒤 셔틀트레인으로 탑승동으로 이동하세요.</p>
               )}
             </Panel>
@@ -95,6 +100,9 @@ export default function AirportFacility({ flight, search, facility }) {
                   <OfficialLink href={airport.map} secondary>{mapLabel}</OfficialLink>
                 )}
               </div>
+              {isIncheon && !airport.terminal && (facility !== 'gate' || !airport.boardingLocation) && (
+                <p className="muted">출발 터미널이 확인되면 해당 터미널의 지도를 볼 수 있어요.</p>
+              )}
             </Panel>
           ) : (
             <Panel title="공항 지도">

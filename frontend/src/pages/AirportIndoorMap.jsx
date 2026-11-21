@@ -33,7 +33,7 @@ export default function AirportIndoorMap({ airport, facility, flight }) {
   }, [gate, hasGate])
 
   useEffect(() => {
-    if (documentLoaded) return
+    if (!mapUrl || documentLoaded) return
     const timer = window.setTimeout(() => setSlowMap(mapUrl), 8000)
     return () => window.clearTimeout(timer)
   }, [documentLoaded, mapAttempt, mapUrl])
@@ -44,8 +44,7 @@ export default function AirportIndoorMap({ airport, facility, flight }) {
         <div className="airport-check-in-summary">
           <div>
             <p className="muted">탑승 위치</p>
-            <p className="airport-check-in-location">{airport.boardingLocation} · {gate}번 탑승구</p>
-            {airport.boardingLocation === '탑승동' && <p>제1여객터미널에서 출국 수속 후 셔틀트레인으로 이동하세요.</p>}
+            <p className="airport-check-in-location">{airport.boardingLocation}{gate && ` · ${gate}번 탑승구`}</p>
           </div>
         </div>
       )}
@@ -69,9 +68,8 @@ export default function AirportIndoorMap({ airport, facility, flight }) {
           ? selectedFacility ? `지도 표시 · ${selectedFacility.name}` : '시설 목록에서 지도에 표시를 누르거나, 공식 지도에서 시설을 검색하세요.'
           : gatePoi ? `지도 표시 · ${gate}번 탑승구`
             : hasGate && gatePoi === undefined ? `${gate}번 탑승구 위치를 확인하고 있어요.`
-              : gate ? `공식 지도 검색창에서 ${gate}번 탑승구를 확인하세요.`
+              : gate ? `${gate}번 탑승구는 공식 탑승구 안내에서 확인하세요.`
             : '탑승구가 배정되면 공식 지도에서 번호를 검색할 수 있어요.'}
-        {!flight.terminal && (facilities || !airport.boardingLocation) && ' 지도에서 이용할 터미널을 선택하세요.'}
       </p>
       {!facilities && /^\d+[a-z]?$/i.test(gate) && (
         <div className="actions">
@@ -88,31 +86,39 @@ export default function AirportIndoorMap({ airport, facility, flight }) {
       )}
       <div className="actions">
         {selectedFacility && <button type="button" className="button secondary" onClick={() => setSelectedFacility(null)}>전체 지도 보기</button>}
-        <a className="button secondary" href={mapUrl} target="_blank" rel="noreferrer">
-          공식 지도 새 탭에서 열기 <span aria-hidden="true">↗</span>
-        </a>
-        <button type="button" className="button secondary" onClick={() => {
-          setLoadedMap(null)
-          setSlowMap(null)
-          setMapAttempt((attempt) => attempt + 1)
-        }}>지도 다시 불러오기</button>
+        {mapUrl && (
+          <>
+            <a className="button secondary" href={mapUrl} target="_blank" rel="noreferrer">
+              공식 지도 새 탭에서 열기 <span aria-hidden="true">↗</span>
+            </a>
+            <button type="button" className="button secondary" onClick={() => {
+              setLoadedMap(null)
+              setSlowMap(null)
+              setMapAttempt((attempt) => attempt + 1)
+            }}>지도 다시 불러오기</button>
+          </>
+        )}
         <a className="button secondary" href={airport[facility]} target="_blank" rel="noreferrer">
           {facilities ? '시설 운영시간 보기' : '공식 탑승구 안내'} <span aria-hidden="true">↗</span>
         </a>
       </div>
-      <p className="muted" role="status">
-        {documentLoaded ? '지도 영역이 비어 있으면 위의 새 탭 열기 또는 다시 불러오기를 이용하세요.'
-          : slowMap === mapUrl ? '공식 지도 연결이 지연되고 있어요. 위에서 새 탭으로 열 수 있어요.'
-            : '공식 지도를 불러오는 중이에요.'}
-      </p>
-      <iframe
-        key={`${mapUrl}-${mapAttempt}`}
-        className="airport-indoor-map"
-        src={mapUrl}
-        title={facilities ? '인천공항 공식 편의시설 검색 지도' : '인천공항 공식 탑승구 검색 지도'}
-        onLoad={() => setLoadedMap(mapUrl)}
-        allowFullScreen
-      />
+      {mapUrl && (
+        <>
+          <p className="muted" role="status">
+            {documentLoaded ? '지도 영역이 비어 있으면 위의 새 탭 열기 또는 다시 불러오기를 이용하세요.'
+              : slowMap === mapUrl ? '공식 지도 연결이 지연되고 있어요. 위에서 새 탭으로 열 수 있어요.'
+                : '공식 지도를 불러오는 중이에요.'}
+          </p>
+          <iframe
+            key={`${mapUrl}-${mapAttempt}`}
+            className="airport-indoor-map"
+            src={mapUrl}
+            title={facilities ? '인천공항 공식 편의시설 검색 지도' : '인천공항 공식 탑승구 검색 지도'}
+            onLoad={() => setLoadedMap(mapUrl)}
+            allowFullScreen
+          />
+        </>
+      )}
       {facilities && airport.floorPlan && (
         <details className="airport-map-fallback">
           <summary>3층 출국장·체크인 구역 안내도</summary>

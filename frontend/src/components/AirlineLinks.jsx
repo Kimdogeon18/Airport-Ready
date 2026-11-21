@@ -1,23 +1,6 @@
 import Icon from './Icon.jsx'
+import { airlines } from '../airlines.js'
 import './AirlineLinks.css'
-
-const airlines = [
-  {
-    name: '대한항공',
-    href: 'https://www.koreanair.com/',
-    image: 'korean-air.svg',
-  },
-  {
-    name: '트리니티항공',
-    href: 'https://www.trinityairways.com/app/main',
-    image: 'trinity-airways.svg',
-  },
-  {
-    name: '에어프레미아',
-    href: 'https://www.airpremia.com/a/ko',
-    image: 'air-premia.svg',
-  },
-]
 
 export default function AirlineLinks() {
   return (

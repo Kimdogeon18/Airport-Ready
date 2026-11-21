@@ -26,6 +26,21 @@ def test_subtype_codes():
     assert aircraft_types("B787-10") == ("B787-10",) and aircraft_types(None) == ()
 
 
+def test_korean_air_773_keeps_both_777_variants_until_verified(client):
+    with client.db() as db:
+        ids = _layouts(db)
+        layout = SeatLayout(airline_code="KE", aircraft_type="B777-300", layout_version="338")
+        db.add(layout)
+        db.flush()
+        db.add(AircraftRegistration(registration="HL8008", airline_code="KE", layout_id=ids["328"],
+                                    source="테스트", verified_on=date(2026, 11, 18)))
+        db.commit()
+        matches = candidate_layouts(db, "KE", "773")
+        assert not matches["confirmed"]
+        assert {item["layout_id"] for item in matches["candidates"]} == {layout.layout_id, ids["277"], ids["291"], ids["328"]}
+        assert candidate_layouts(db, "KE", "773", "HL8008")["layout_id"] == ids["328"]
+
+
 def test_candidates_registration_single_and_multiple(client):
     with client.db() as db:
         ids = _layouts(db)

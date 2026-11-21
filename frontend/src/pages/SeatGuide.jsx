@@ -82,10 +82,10 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
 
   const { airlineCode, basis, layout: automaticLayout, publishedLayouts } = flightLayouts
   const bookingUrl = bookingLinks[airlineCode]
-  const selectedLayout = !automaticLayout && publishedLayouts.find(({ id }) => id === selectedLayoutId)
-  const layout = automaticLayout || selectedLayout
-  const common = basis === 'common' && Boolean(automaticLayout)
-  const canChooseLayout = !automaticLayout && publishedLayouts.length > 0
+  const canChooseLayout = basis === 'common' || (!automaticLayout && publishedLayouts.length > 0)
+  const selectedLayout = canChooseLayout && publishedLayouts.find(({ id }) => id === selectedLayoutId)
+  const layout = selectedLayout || automaticLayout
+  const common = basis === 'common' && Boolean(automaticLayout) && !selectedLayout
   const canShowSeatMap = canChooseLayout || (airlineCode === 'TW' && publishedLayouts.length > 0)
 
   return (
@@ -114,7 +114,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
                 ? '이 항공편의 정확한 좌석 배치가 아직 확인되지 않았어요'
                 : '운항 정보에 항공기 기종이 아직 없어요'}</strong>
             <p className="field-help">{common
-              ? '가능한 배치에 공통으로 있는 조건으로 추천해 드려요. 정확한 좌석 번호는 항공사에서 확인하세요.'
+              ? '후보에 공통으로 있는 배열로 먼저 추천해요. 예약 화면과 같은 좌석표를 고르면 배치도에서 좌석도 볼 수 있어요.'
               : canChooseLayout
                 ? '예약 화면에서 본 좌석표를 찾아 선택하면 좌석 추천을 받을 수 있어요.'
                 : '이 항공편의 좌석도는 항공사 예약 내역에서 확인할 수 있어요.'}
@@ -125,12 +125,18 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
           {canShowSeatMap ? (
             <button className="button secondary" type="button" aria-expanded={showSeatMap}
               aria-controls="flight-seat-preview" onClick={() => setShowSeatMap((open) => !open)}>
-              {showSeatMap ? '좌석표 닫기' : canChooseLayout && !selectedLayout ? '좌석표를 보고 추천받기' : '좌석표 보기'}
+              {showSeatMap ? '좌석표 닫기' : canChooseLayout && !selectedLayout ? '좌석표 비교하기' : '좌석표 보기'}
             </button>
           ) : bookingUrl && (
             <a className="button secondary" href={bookingUrl} target="_blank" rel="noopener noreferrer">
               항공사 좌석표 확인
             </a>
+          )}
+          {selectedLayout && automaticLayout && (
+            <button className="button secondary" type="button" onClick={() => {
+              setSelectedLayoutId(null)
+              setShowSeatMap(false)
+            }}>공통 배치로 돌아가기</button>
           )}
           <button className="button secondary" type="button" disabled={refreshing} onClick={refreshFlight}>
             {refreshing ? '확인 중…' : '운항 정보 다시 확인'}

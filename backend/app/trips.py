@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import current_user
@@ -36,8 +37,8 @@ class TripIn(BaseModel):
     flight_number: str = Field(max_length=10)
     departure_date: date
     scheduled_departure: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
-    departure_airport: str | None = Field(default=None, max_length=3)
-    arrival_airport: str | None = Field(default=None, max_length=3)
+    departure_airport: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
+    arrival_airport: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
     terminal: str | None = Field(default=None, max_length=20)
     gate: str | None = Field(default=None, max_length=10)
     aircraft_type: str | None = Field(default=None, max_length=20)
@@ -45,10 +46,20 @@ class TripIn(BaseModel):
     status: str | None = Field(default=None, max_length=20)
 
 
-def _known_airport(db: Session, code: str | None) -> str | None:
-    """airports 에 있는 공항만 외래키로 저장한다 (없는 공항이면 NULL)."""
-    code = (code or "").upper() or None
-    return code if code and db.get(Airport, code) else None
+def ensure_trip_airports(db: Session, departure: str | None, arrival: str | None) -> None:
+    """Preserve route codes from the flight feed even when an airport has not been seeded."""
+    for code in sorted({departure, arrival} - {None}):
+        airport = db.get(Airport, code)
+        if airport is not None:
+            continue
+        try:
+            with db.begin_nested():
+                db.add(Airport(airport_code=code, airport_name=code, timezone="Asia/Seoul" if code == departure else "UTC"))
+                db.flush()
+        except IntegrityError:
+            # A concurrent save may have added the same airport.
+            if db.get(Airport, code, with_for_update=True) is None:
+                raise
 
 
 def lock_trip_changes(db: Session, user_id: int) -> None:
@@ -112,14 +123,16 @@ def save_trip(body: TripIn, user: User = Depends(current_user), db: Session = De
     if not flight_key(number):
         raise HTTPException(422, "올바른 항공편명을 입력하세요.")
     lock_trip_changes(db, user.user_id)
-    dep = _known_airport(db, body.departure_airport)
-    arr = _known_airport(db, body.arrival_airport)
+    dep = body.departure_airport.upper() if body.departure_airport else None
+    arr = body.arrival_airport.upper() if body.arrival_airport else None
+    departure_at = _to_utc(db, body.departure_date, body.scheduled_departure, dep)
+    ensure_trip_airports(db, dep, arr)
     trip = find_saved_flight(db, user.user_id, number, body.departure_date, dep, arr)
     if trip is None:
         trip = Trip(user_id=user.user_id, flight_number=number, flight_date=body.departure_date)
         db.add(trip)
     trip.update_flight({
-        "departure_at": _to_utc(db, body.departure_date, body.scheduled_departure, dep),
+        "departure_at": departure_at,
         "departure_airport_code": dep,
         "arrival_airport_code": arr,
         "airline_code": number[:2],

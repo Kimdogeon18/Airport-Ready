@@ -1,7 +1,8 @@
 // 내 항공편·알림 API 호출 (담당: 이윤성). 로그인 쿠키를 같이 보낸다.
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, signal } = {}) {
   const res = await fetch(path, {
     method,
+    signal,
     credentials: 'include',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,

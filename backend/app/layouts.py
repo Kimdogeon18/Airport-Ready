@@ -39,11 +39,14 @@ _SUBTYPES: dict[str, tuple[str, ...]] = {
 }
 
 
-def aircraft_types(raw: str | None) -> tuple[str, ...]:
+def aircraft_types(raw: str | None, airline_code: str | None = None) -> tuple[str, ...]:
     """기종 코드 → seat_layouts.aircraft_type 후보. 이미 'B787-9' 같은 이름이면 그대로."""
     code = (raw or "").strip().upper()
     if not code:
         return ()
+    # Incheon can report 773 for KE departures listed as 777-300ER by the airline.
+    if airline_code == "KE" and code in {"773", "B773"}:
+        return ("B777-300", "B777-300ER")
     if code in _SUBTYPES:
         return _SUBTYPES[code]
     return (raw.strip(),)
@@ -65,7 +68,7 @@ def candidate_layouts(db: Session, airline_code: str | None, aircraft_type: str 
                 and known.source and known.source.strip() and known.verified_on):
             return {"confirmed": True, "layout_id": known.layout_id, "candidates": [_brief(known.layout)],
                     "reason": "registration"}
-    types = aircraft_types(aircraft_type)
+    types = aircraft_types(aircraft_type, airline)
     if not types:
         return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "unknown_aircraft"}
     layouts = db.scalars(select(SeatLayout).where(SeatLayout.airline_code == airline,

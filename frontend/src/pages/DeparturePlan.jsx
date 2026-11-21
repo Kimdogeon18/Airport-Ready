@@ -1,5 +1,6 @@
 import Icon from '../components/Icon.jsx'
 import DepartureForm from '../departure/DepartureForm.jsx'
+import { incheonDepartureTerminal } from './airportDirectory.js'
 import './DeparturePlan.css'
 
 export default function DeparturePlan({ flight, search, onCalculated }) {
@@ -7,7 +8,11 @@ export default function DeparturePlan({ flight, search, onCalculated }) {
     ? flight.departure_name + ' (' + flight.departure_airport + ')'
     : flight?.departure_airport
   const hasChoices = search?.flights.length > 1
-  const canCalculate = flight?.scheduled_departure && search?.departure_date && !flight.status?.includes('결항')
+  const isIncheon = flight?.departure_airport === 'ICN'
+  const departureTerminal = isIncheon ? incheonDepartureTerminal(flight.terminal) : null
+  const airportLocation = isIncheon ? departureTerminal : flight?.terminal
+  const canCalculate = flight?.departure_airport && flight.scheduled_departure && search?.departure_date
+    && flight.source !== 'saved' && !flight.status?.includes('결항')
 
   return (
     <div className="departure-plan">
@@ -16,7 +21,7 @@ export default function DeparturePlan({ flight, search, onCalculated }) {
         <div>
           <p>가는 공항</p>
           <h2 id="departure-airport-name">
-            {flight ? [airport, flight.terminal].filter(Boolean).join(' · ') : hasChoices ? '이용할 항공편을 선택하세요' : '등록된 항공편이 없어요'}
+            {flight ? [airport, airportLocation].filter(Boolean).join(' · ') : hasChoices ? '이용할 항공편을 선택하세요' : '등록된 항공편이 없어요'}
           </h2>
           {flight && (
             <p className="muted">
@@ -29,8 +34,12 @@ export default function DeparturePlan({ flight, search, onCalculated }) {
         </a>
       </section>
 
-      {canCalculate ? <DepartureForm flight={flight} departureDate={search.departure_date} onCalculated={onCalculated} /> : (
-        flight && <p className="field-help">이 항공편의 출발시간을 계산할 수 없어요.</p>
+      {canCalculate ? (
+        <DepartureForm flight={flight} departureTerminal={departureTerminal} departureDate={search.departure_date} onCalculated={onCalculated} />
+      ) : (
+        flight && <p className="field-help">{flight.source === 'saved'
+          ? '최신 항공편 정보를 다시 조회하면 출발시간을 계산할 수 있어요.'
+          : '이 항공편의 출발시간을 계산할 수 없어요.'}</p>
       )}
     </div>
   )

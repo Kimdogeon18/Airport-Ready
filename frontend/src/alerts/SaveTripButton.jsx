@@ -29,7 +29,7 @@ export default function SaveTripButton({ flight, departureDate }) {
     return (
       <>
         <p className="field-help" role="status">
-          내 항공편으로 저장했어요. <a href="#alerts">알림 설정하기 →</a>
+          내 항공편으로 저장했어요. <a href="#trips">내 항공편 보기 →</a>
         </p>
         {layout?.reason === 'multiple_layouts' && (
           <label className="field-help">
@@ -55,7 +55,7 @@ export default function SaveTripButton({ flight, departureDate }) {
         body: {
           flight_number: flight.flight_number,
           departure_date: departureDate,
-          scheduled_departure: flight.estimated_departure || flight.scheduled_departure || null,
+          scheduled_departure: flight.scheduled_departure || null,
           departure_airport: flight.departure_airport || null,
           arrival_airport: flight.arrival_airport || null,
           terminal: flight.terminal || null,

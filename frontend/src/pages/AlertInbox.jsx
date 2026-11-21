@@ -3,6 +3,13 @@ import { useAuth } from '../auth/useAuth.js'
 import Panel from '../components/Panel.jsx'
 import { notificationChannels, notificationRequest } from './notificationApi.js'
 
+const deliveryLabels = {
+  pending: '전송 중',
+  sent: '전송 완료',
+  failed: '전송 실패',
+  unknown: '전송 결과 미확인',
+}
+
 export default function AlertInbox() {
   const { user, loading } = useAuth()
   const [items, setItems] = useState(null)
@@ -45,9 +52,11 @@ export default function AlertInbox() {
               <div>
                 <strong>{item.title}</strong>
                 <p className="travel-alert-body">{item.body}</p>
-                {item.channel !== 'in_app' && item.status !== 'sent' && (
-                  <p className="muted">{notificationChannels[item.channel]} {item.status === 'pending' ? '전송 중' : '전송 결과를 확인할 수 없어요.'}</p>
-                )}
+                <p className="muted">{notificationChannels[item.channel]} · {
+                  item.channel === 'in_app' && item.status === 'sent'
+                    ? '도착'
+                    : deliveryLabels[item.status] ?? deliveryLabels.unknown
+                }</p>
               </div>
             </li>
           ))}

@@ -62,7 +62,11 @@ export function layoutsForFlight(layouts, flight) {
     && layout.layout_version === verified.layout_version,
   )
   if (registered) return { airlineCode, basis: 'registration', layout: registered, publishedLayouts: [registered] }
-  const types = [aircraftAliases[aircraft] || aircraft].flat().map((type) => type.toUpperCase())
+  // Incheon's 773 feed can disagree with the 777-300ER shown in Korean Air bookings.
+  const alias = airlineCode === 'KE' && ['773', 'B773'].includes(aircraft)
+    ? ['B777-300', 'B777-300ER']
+    : aircraftAliases[aircraft]
+  const types = [alias || aircraft].flat().map((type) => type.toUpperCase())
   const choices = aircraft
     ? carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
     : carrierLayouts

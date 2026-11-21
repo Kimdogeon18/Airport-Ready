@@ -1,0 +1,57 @@
+import { partyRowKey } from '../../../viewer/party.js'
+
+function PatternRows({ layout, match, common }) {
+  const seatsByRow = new Map()
+  for (const { row, ids } of match.example) {
+    const seats = seatsByRow.get(row.joinKey) || new Set()
+    ids.forEach((id) => seats.add(id))
+    seatsByRow.set(row.joinKey, seats)
+  }
+
+  return layout.rows.filter((row) => seatsByRow.has(partyRowKey(row))).map((row) => {
+    const [number, , groups, deck] = row
+    const rowKey = partyRowKey(row)
+    const seats = seatsByRow.get(rowKey)
+    return (
+      <span className="seat-pattern-row" key={rowKey}>
+        <span>{deck === 2 && '2층 '}{number}열</span>
+        {groups.map((group, groupIndex) => (
+          <span className="seat-pattern-group" key={groupIndex}>
+            {[...group].map((letter, position) => (
+              <span className="seat-pattern-seat" key={position}
+                data-gap={letter === '.' || undefined}
+                data-chosen={seats.has(number + letter) || undefined}>
+                {letter !== '.' && !common && letter}
+              </span>
+            ))}
+          </span>
+        ))}
+      </span>
+    )
+  })
+}
+
+export default function SeatPatternCards({ layout, options, chosen, preview, common, onSelect }) {
+  return (
+    <fieldset className="seat-patterns">
+      <legend>어떻게 나눠 앉으실래요?</legend>
+      <div className="seat-pattern-list">
+        {options.map((option) => {
+          const active = option.key === chosen?.key
+          return (
+            <button className="seat-pattern-card" type="button" key={option.key}
+              aria-pressed={active} onClick={() => onSelect(option.key)}>
+              <strong>{option.label}</strong>
+              <span className="seat-pattern-preview" aria-hidden="true">
+                <PatternRows layout={layout} match={active && preview ? preview : option.match} common={common} />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="field-help">{common
+        ? '여러 좌석표에 공통으로 있는 배열이에요. 카드를 고른 뒤 원하는 조건을 선택하세요.'
+        : '카드를 고르면 좌석도에 후보가 표시돼요. 예약 가능 여부는 항공사에서 확인하세요.'}</p>
+    </fieldset>
+  )
+}

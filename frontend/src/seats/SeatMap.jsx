@@ -90,7 +90,7 @@ function SeatDetails({ selected, layout }) {
   )
 }
 
-function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId, onSelect }) {
+function CabinRow({ row, code, groups, seats, passengers, candidates, highlight, selectedId, onSelect }) {
   return (
     <div className="cabin-row">
       <span className="cabin-row-number">{row}</span>
@@ -104,9 +104,11 @@ function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId,
                 return <span className="cabin-seat cabin-seat-gap" data-cabin={code} key={position} aria-hidden="true" />
               }
               const passenger = passengers.get(id)
+              const candidate = candidates?.has(id)
               const emphasized = highlight !== 'none' && partySeatMatches(seat, highlight)
               const exit = partySeatMatches(seat, 'exitRow')
-              const label = [id, CABIN_LABELS[code], exit && '비상구열', passenger && '승객 ' + passenger + ' 추천']
+              const label = [id, CABIN_LABELS[code], exit && '비상구열',
+                passenger && '승객 ' + passenger + ' 추천', candidate && '일행 배치 후보']
                 .filter(Boolean).join(' · ')
               return (
                 <button
@@ -116,6 +118,7 @@ function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId,
                   data-cabin={code}
                   data-seat={id}
                   data-recommended={passenger || undefined}
+                  data-candidate={candidate || undefined}
                   data-emphasized={emphasized || undefined}
                   aria-label={label}
                   aria-pressed={selectedId === id}
@@ -135,7 +138,7 @@ function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId,
   )
 }
 
-export default function SeatMap({ layout, cabin, example = noRecommendations }) {
+export default function SeatMap({ layout, cabin, example = noRecommendations, candidates }) {
   const map = useRef(null)
   const [selected, setSelected] = useState(null)
   const [highlight, setHighlight] = useState('none')
@@ -149,12 +152,12 @@ export default function SeatMap({ layout, cabin, example = noRecommendations }) 
 
   useEffect(() => {
     const container = map.current
-    const first = container.querySelector('[data-recommended]')
+    const first = container.querySelector('[data-recommended], [data-candidate]')
     if (first) {
       container.scrollTop = first.getBoundingClientRect().top
         - container.getBoundingClientRect().top + container.scrollTop - 20
     }
-  }, [example])
+  }, [example, candidates])
 
   return (
     <div className="cabin-viewer">
@@ -162,8 +165,9 @@ export default function SeatMap({ layout, cabin, example = noRecommendations }) 
         <div className="cabin-legend" aria-label="좌석도 범례">
           {presentCabins.map((code) => <span key={code} data-cabin={code}>{CABIN_LABELS[code]}</span>)}
           {passengers.size > 0 && <span className="cabin-legend-recommended">추천 좌석</span>}
+          {candidates?.size > 0 && <span className="cabin-legend-recommended">일행 배치 후보</span>}
         </div>
-        {passengers.size === 0 && (
+        {passengers.size === 0 && !candidates?.size && (
           <label className="cabin-highlight">
             좌석 강조
             <select value={highlight} onChange={(event) => setHighlight(event.target.value)}>
@@ -191,6 +195,7 @@ export default function SeatMap({ layout, cabin, example = noRecommendations }) 
                       groups={groups}
                       seats={layout.seats}
                       passengers={passengers}
+                      candidates={candidates}
                       highlight={highlight}
                       selectedId={selected?.id}
                       onSelect={setSelected}

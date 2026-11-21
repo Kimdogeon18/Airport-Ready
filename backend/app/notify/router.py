@@ -26,8 +26,8 @@ from app.auth.service import utcnow
 from app.database import get_db
 from app.flights import flight_key
 from app.time_utils import KOREA_TIME, utc_for_database
-from app.models import Airport, NotificationDelivery, NotificationSetting, Trip, User
-from app.trips import find_saved_flight, lock_trip_changes
+from app.models import NotificationDelivery, NotificationSetting, Trip, User
+from app.trips import ensure_trip_airports, find_saved_flight, lock_trip_changes
 
 from . import messages
 from .senders import SendError, channel_for, send_to_user
@@ -148,7 +148,8 @@ def save_setting(db: Session, user: User, trip: Trip, body: NotificationIn):
         if when <= utcnow():
             raise HTTPException(409, "알림 시각이 이미 지났어요")
     existing = next((s for s in trip.notifications if s.notification_type == body.notification_type
-                     and s.scheduled_at == when and s.setting_status == "active"), None)
+                     and s.scheduled_at == when and s.delivery_method == channel
+                     and s.setting_status == "active"), None)
     if existing:
         db.commit()
         return _out(existing)
@@ -182,9 +183,7 @@ def create_for_flight(body: FlightNotificationIn, user: User = Depends(current_u
     # Serialize reservations so repeated clicks cannot create duplicate trips or schedules.
     lock_trip_changes(db, user.user_id)
 
-    for code in sorted({body.departure_airport, body.arrival_airport} - {None}):
-        if db.get(Airport, code) is None:
-            db.add(Airport(airport_code=code, airport_name=code, timezone="Asia/Seoul" if code == body.departure_airport else "UTC"))
+    ensure_trip_airports(db, body.departure_airport, body.arrival_airport)
     trip = find_saved_flight(db, user.user_id, number, body.flight_date, body.departure_airport, body.arrival_airport)
     if trip is None:
         trip = Trip(user_id=user.user_id, flight_number=number, flight_date=body.flight_date,

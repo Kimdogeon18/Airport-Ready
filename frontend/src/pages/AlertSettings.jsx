@@ -26,14 +26,14 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
     return () => controller.abort()
   }, [user])
 
-  async function changeAlert(action, message) {
+  async function changeAlert(action, successMessage) {
     setPending(true)
     setError('')
     setNotice('')
     try {
-      await action()
+      const result = await action()
+      setNotice(successMessage(result))
       setAlerts(await notificationRequest())
-      setNotice(message)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -57,7 +57,7 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
         flight_number: flight.flight_number,
         flight_date: search.departure_date,
         departure_airport: flight.departure_airport,
-        arrival_airport: flight.arrival_airport || null,
+        arrival_airport: /^[A-Z]{3}$/.test(flight.arrival_airport) ? flight.arrival_airport : null,
         scheduled_departure: flight.scheduled_departure,
         terminal: flight.terminal || null,
         gate: flight.gate ? String(flight.gate) : null,
@@ -65,14 +65,16 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
         recommended_leave_at: type === 'departure' ? recommendedLeaveAt : undefined,
         receive_consent: consent,
       }),
-    }), '알림을 예약했어요.')
+    }), ({ delivery_method: method }) => `알림을 예약했어요. 수신 방법 · ${notificationChannels[method]}`)
   }
 
   if (loading) return <p role="status">로그인 상태를 확인하고 있어요.</p>
   if (!user) return <Panel title="여행 알림을 받으려면 로그인하세요"><a className="button" href="#login">로그인</a></Panel>
 
-  const schedulable = flight?.scheduled_departure && !flight.status?.includes('결항')
+  const schedulable = flight?.departure_airport && flight.scheduled_departure
+    && flight.source !== 'saved' && !flight.status?.includes('결항')
   const active = alerts.filter(({ setting_status: status }) => status === 'active')
+  const channel = user.notify_channel ?? 'in_app'
 
   return (
     <>
@@ -98,10 +100,15 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
                 </div>
             )}
             {type === 'checkin' && <p className="field-help">항공사별 체크인 시작 기준으로 예약해요.</p>}
-            <p className="field-help">앱의 받은 알림에서 확인할 수 있어요. 외부 발송 설정과 수신 권한이 있으면 카카오톡 또는 이메일로도 보내요.</p>
+            <p className="field-help">
+              <strong>수신 방법 · {notificationChannels[channel]}</strong>
+              {channel === 'in_app' ? ' · 이 사이트의 받은 알림에서 확인할 수 있어요.' : ' · 발송 결과는 받은 알림에서 확인할 수 있어요.'}
+            </p>
             <label className="option"><input name="consent" type="checkbox" required disabled={pending} /> 이 알림을 받는 데 동의해요</label>
             <button className="button" type="submit" disabled={pending || (type === 'departure' && !canScheduleDeparture)}>알림 예약</button>
           </form>
+        ) : flight?.source === 'saved' ? (
+          <a className="button secondary" href="#flight">최신 항공편 조회하기</a>
         ) : (
           <a className="button secondary" href={search?.flights.length ? '#result' : '#flight'}>항공편 선택하기</a>
         )}
@@ -118,7 +125,7 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
                   <p className="muted">{alert.flight_number} · {alert.scheduled_at ? koreaTime.format(new Date(alert.scheduled_at)) : '운항 정보 변경 시'} · {notificationChannels[alert.delivery_method]}</p>
                 </div>
                 <button className="button secondary" type="button" disabled={pending} onClick={() => changeAlert(
-                  () => notificationRequest('/' + alert.notification_id, { method: 'DELETE' }), '알림을 취소했어요.',
+                  () => notificationRequest('/' + alert.notification_id, { method: 'DELETE' }), () => '알림을 취소했어요.',
                 )}>취소</button>
               </li>
             ))}

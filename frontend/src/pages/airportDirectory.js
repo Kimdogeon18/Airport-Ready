@@ -1,11 +1,23 @@
 const incheonSite = 'https://www.airport.kr'
 const incheonPage = (id) => `${incheonSite}/ap_ko/${id}/subview.do`
 const incheonMapIds = { T1: 'P01', T2: 'P03', 탑승동: 'P02' }
-const incheonIndoorMap = (id) => `${incheonSite}/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=${id || 'P01'}#/search`
+const incheonTerminalCodes = { P01: 'T1', P02: '탑승동', P03: 'T2' }
+const incheonIndoorMap = (id) => id && `${incheonSite}/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=${id}#/search`
 export const incheonLocationMap = (id) => `${incheonSite}/geomap/ap_ko/view.do?type=1&alertType=0&poiId=${id}`
 const incheonTerminals = {
   T1: { name: '제1여객터미널', security: incheonPage(6650), floorPlan: 't1' },
   T2: { name: '제2여객터미널', security: incheonPage(6652), floorPlan: 't2' },
+}
+
+function incheonAreaCode(value) {
+  const code = String(value ?? '').trim().toUpperCase()
+  return Object.hasOwn(incheonTerminalCodes, code) ? incheonTerminalCodes[code] : code
+}
+
+export function incheonDepartureTerminal(value) {
+  const area = incheonAreaCode(value)
+  if (area === '탑승동') return 'T1'
+  return Object.hasOwn(incheonTerminals, area) ? area : null
 }
 
 function incheonBoardingArea(gate) {
@@ -59,10 +71,11 @@ export function airportGuideFor(flight) {
     }
   }
 
-  const terminal = flight.terminal === '탑승동' ? 'T1' : flight.terminal
+  const area = incheonAreaCode(flight.terminal)
+  const terminal = incheonDepartureTerminal(flight.terminal)
   const terminalGuide = incheonTerminals[terminal]
-  const mapId = incheonMapIds[flight.terminal]
-  const boardingArea = incheonBoardingArea(flight.gate)
+  const mapId = incheonMapIds[area]
+  const boardingArea = incheonBoardingArea(flight.gate) || (mapId ? area : undefined)
   return {
     name: '인천국제공항',
     location: terminalGuide?.name || flight.terminal,
@@ -71,7 +84,7 @@ export function airportGuideFor(flight) {
     indoorMap: incheonIndoorMap(mapId),
     boardingMap: incheonIndoorMap(incheonMapIds[boardingArea] || mapId),
     boardingLocation: incheonTerminals[boardingArea]?.name || boardingArea,
-    places: incheonPlaces[flight.terminal],
+    places: incheonPlaces[area],
     floorPlan: terminalGuide && `${incheonSite}/sites/fnctView/images/func/img_bg_traffic_${terminalGuide.floorPlan}.jpg`,
     security: terminalGuide?.security,
     facilities: incheonPage(1008),

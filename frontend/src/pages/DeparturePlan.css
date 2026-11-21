@@ -33,6 +33,9 @@
   gap: 12px;
 }
 
+.departure-terminal { max-width: 420px; }
+.departure-terminal a { text-decoration: underline; text-underline-offset: 3px; }
+
 .departure-dialog {
   width: min(560px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
@@ -181,6 +184,17 @@
 .departure-times dt { color: var(--muted); }
 .departure-times dd { margin: 0; font-size: 20px; font-weight: 700; }
 .departure-breakdown li { padding: 4px 9px; border-radius: 6px; background: white; }
+
+.departure-basis {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.departure-basis dt { font-weight: 700; }
+.departure-basis dd { margin: 2px 0 0; color: var(--muted); }
+.departure-basis a { text-decoration: underline; text-underline-offset: 3px; }
 
 .departure-transit {
   background: #fff;

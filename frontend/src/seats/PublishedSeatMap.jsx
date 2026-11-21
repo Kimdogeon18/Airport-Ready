@@ -17,7 +17,7 @@ export default function PublishedSeatMap({ layouts, aircraftKnown, bookingUrl, s
       {layouts.length > 1 && (
         <p className="field-help">
           {aircraftKnown
-            ? '이 기종에 여러 좌석 배치가 있어요. 아래에서 후보 배치도를 비교할 수 있어요.'
+            ? '운항 정보만으로 좌석 배치를 확정하기 어려워요. 후보 배치도를 비교할 수 있어요.'
             : '운항 정보에 기종이 아직 없어요. 항공사가 공개한 기종별 좌석표를 비교할 수 있어요.'}
         </p>
       )}

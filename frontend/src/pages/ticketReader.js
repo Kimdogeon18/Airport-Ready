@@ -13,6 +13,28 @@ function unique(values) {
   return matches.size === 1 ? matches.values().next().value : ''
 }
 
+function uniqueFlight(numbers) {
+  const byFlight = new Map()
+  for (const number of numbers) {
+    const key = number.replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1')
+    if (!byFlight.has(key)) byFlight.set(key, number)
+  }
+  return unique([...byFlight.values()])
+}
+
+function flightsIn(values, labeled = false) {
+  const numberPattern = labeled ? '[0-9O]{1,8}' : '[0-9O]{1,4}'
+  const flightPattern = new RegExp(
+    String.raw`\b([A-Z]{2}|[A-Z]\d|\d[A-Z])[ \t-]*(${numberPattern})([A-Z]?)\b`, 'g',
+  )
+  return values.flatMap((value) => [...value.matchAll(flightPattern)].flatMap(([, carrier, digits, suffix]) => {
+    if (!/\d/.test(digits)) return []
+    // OCR sometimes inserts an extra leading zero after a flight-number label.
+    const number = digits.replaceAll('O', '0').replace(/^0+(?=\d{4}$)/, '')
+    return number.length <= 4 ? [carrier + number + suffix] : []
+  }))
+}
+
 function isoDate(year, month, day) {
   const value = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-')
   const date = new Date(value + 'T00:00:00Z')
@@ -41,23 +63,18 @@ export function ticketDetails(text) {
   const flightLabel = /항공편명|편명|\bFLIGHT\b(?!\s+(?:DURATION|TIME|DATE|STATUS|CLASS)\b)(?:\s*(?:NO\.?|NUMBER))?/u
   const departureLabel = /출발일(?:자|시)?|출발|\bDEPARTURE\b|\bDEPART\b/u
   const otherDate = /발행|발권|예약일|도착|\bISSU(?:E|ED)\b|\bBOOKING DATE\b|\bARRIV(?:AL|E)\b/u
-  const flightsIn = (values) => values.flatMap(value =>
-    [...value.matchAll(/\b([A-Z]{2}|[A-Z]\d|\d[A-Z])[ \t-]*([0-9O]{1,4})([A-Z]?)\b/g)]
-      .filter(([, , digits]) => /\d/.test(digits))
-      .map(([, carrier, digits, suffix]) => carrier + digits.replaceAll('O', '0') + suffix)
-  )
   const itineraryStart = lines.findIndex(line => /여정(?:정보)?|\b[IT]TINERARY\s*$/u.test(line))
   const itinerary = itineraryStart < 0 ? [] : lines.slice(itineraryStart + 1)
   const itineraryEnd = itinerary.findIndex(line => /유의사항|\bNOTICE\b/u.test(line))
   const itineraryLines = itineraryEnd < 0 ? itinerary : itinerary.slice(0, itineraryEnd)
-  const labeledFlights = flightsIn(labeledValues(itineraryStart < 0 ? lines : itineraryLines, flightLabel))
+  const labeledFlights = flightsIn(labeledValues(itineraryStart < 0 ? lines : itineraryLines, flightLabel), true)
   const itineraryFlights = flightsIn(itineraryLines.filter(line =>
     !/예약번호|항공권번호|기종|유효기간|\b(?:BOOKING REFERENCE|TICKET NUMBER|AIRCRAFT TYPE|FARE BASIS|BAGGAGE|SEAT NUMBER|VALIDITY|FLIGHT DURATION|SKYPASS)\b/u.test(line),
   ))
   const candidates = itineraryStart < 0 ? flightsIn(lines) : itineraryFlights
   const labeledDates = labeledValues(lines, departureLabel).flatMap(line => datesIn(line.split(otherDate)[0]))
   return {
-    number: unique(labeledFlights.length ? labeledFlights : candidates),
+    number: uniqueFlight(labeledFlights.length ? labeledFlights : candidates),
     date: unique(labeledDates.length ? labeledDates : lines.filter(line => !otherDate.test(line)).flatMap(datesIn)),
   }
 }
@@ -115,8 +132,8 @@ export async function readTicket(file) {
     }
 
     const [pdfjs, { default: pdfWorker }] = await Promise.all([
-      import('pdfjs-dist'),
-      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+      import('pdfjs-dist/legacy/build/pdf.mjs'),
+      import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
     ])
     pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker
     const documentTask = pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false })

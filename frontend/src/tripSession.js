@@ -1,5 +1,5 @@
 const storageKey = 'airport-ready-trip'
-const emptyTrip = { flightSearch: null, selectedFlightIndex: null, departurePlan: null }
+export const emptyTrip = { flightSearch: null, selectedFlightIndex: null, departurePlan: null }
 
 export function readTrip() {
   try {
@@ -13,7 +13,11 @@ export function readTrip() {
 
 export function writeTrip(trip) {
   try {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(trip))
+    if (trip.flightSearch) {
+      window.sessionStorage.setItem(storageKey, JSON.stringify(trip))
+    } else {
+      window.sessionStorage.removeItem(storageKey)
+    }
   } catch {
     // Keep the current trip in memory.
   }
@@ -28,5 +32,7 @@ export function flightKey(flight, date) {
     flight.arrival_airport,
     flight.scheduled_departure,
     flight.terminal,
+    flight.operating_flight,
+    flight.flight_type,
   ])
 }

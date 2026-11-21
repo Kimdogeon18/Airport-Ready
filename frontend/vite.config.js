@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   optimizeDeps: {
     // These dependencies are first used when a ticket is opened.
-    include: ['tesseract.js', 'pdfjs-dist'],
+    include: ['tesseract.js', 'pdfjs-dist/legacy/build/pdf.mjs'],
   },
   server: {
     headers: {

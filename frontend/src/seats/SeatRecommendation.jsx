@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import Panel from '../components/Panel.jsx'
 import SeatMap from './SeatMap.jsx'
+import SeatPatternCards from './SeatPatternCards.jsx'
 import {
   FIXED_PARTY_PREFERENCES, PARTY_PREFERENCES, matchPartyPassengers, partyBlocks,
   partyMatch, partyOptions, partySeatMatches, recommendParty,
@@ -35,7 +36,7 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [alternativeIndex, setAlternativeIndex] = useState(0)
 
   const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
-  const chosen = options.find(({ key }) => key === patternKey) || options[0]
+  const chosen = size === 1 ? options[0] : options.find(({ key }) => key === patternKey)
   const priorities = Object.keys(recipients)
   const softPriorities = priorities.filter((key) => !FIXED_PARTY_PREFERENCES.has(key))
   const people = Array.from({ length: size }, (_, index) => index)
@@ -45,17 +46,18 @@ export default function SeatRecommendation({ layout, common = false }) {
     const seats = rows.flatMap(([row, , groups]) => [...groups.join('')].map((letter) => layout.seats[row + letter]))
       .filter((seat) => seat && !hasSeatRestriction(seat, 'restricted_seat'))
     return {
-      decks: new Set(rows.map((row) => row[3])),
+      decks: new Set(rows.map((row) => row[3] ?? 1)),
       preferences: Object.keys(PARTY_PREFERENCES).filter((key) =>
         (!common || !FIXED_PARTY_PREFERENCES.has(key)) && seats.some((seat) => partySeatMatches(seat, key)),
       ),
     }
   }, [layout, cabin, common])
   const splitPattern = chosen?.pattern.length > 1
-  const canUseSameRow = useMemo(
-    () => splitPattern && Boolean(partyMatch(chosen.blocks, chosen.pattern, { sameRow: true, exampleOnly: true })),
+  const sameRowMatch = useMemo(
+    () => splitPattern ? partyMatch(chosen.blocks, chosen.pattern, { sameRow: true }) : null,
     [chosen, splitPattern],
   )
+  const preview = sameRow ? sameRowMatch : chosen?.match
 
   function changeGroup(setValue, value) {
     setValue(value)
@@ -97,6 +99,7 @@ export default function SeatRecommendation({ layout, common = false }) {
 
   function submit(event) {
     event.preventDefault()
+    if (!chosen) return
     const requests = people.map((person) => priorities.filter((key) => recipients[key].includes(person)))
     const blocks = partyBlocks(layout, cabin, size, true)
     const recommendation = recommendParty(layout, blocks, chosen.pattern, priorities, requests, location)
@@ -134,18 +137,21 @@ export default function SeatRecommendation({ layout, common = false }) {
         </div>
 
         {size > 1 && options.length > 0 && (
-          <label>
-            일행 배치
-            <select value={chosen.key} onChange={(event) => {
-              setPatternKey(event.target.value)
+          <SeatPatternCards
+            layout={layout}
+            options={options}
+            chosen={chosen}
+            preview={preview}
+            common={common}
+            onSelect={(key) => {
+              if (key === patternKey) return
+              setPatternKey(key)
               setSameRow(false)
               setOutcome(null)
-            }}>
-              {options.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
+            }}
+          />
         )}
-        {splitPattern && canUseSameRow && (
+        {splitPattern && sameRowMatch && (
           <label className="option">
             <input type="checkbox" checked={sameRow} onChange={(event) => {
               setSameRow(event.target.checked)
@@ -164,7 +170,7 @@ export default function SeatRecommendation({ layout, common = false }) {
             다른 층에 나눠 앉아도 괜찮아요
           </label>
         )}
-        {!chosen && <p className="field-help">이 등급에서 가능한 일행 배치를 찾지 못했어요.</p>}
+        {!options.length && <p className="field-help">이 등급에서 가능한 일행 배치를 찾지 못했어요.</p>}
 
         {chosen && (
           <>
@@ -245,7 +251,6 @@ export default function SeatRecommendation({ layout, common = false }) {
               <p className="field-help">{common
                 ? '후보 배치 모두에서 가능한 조합이에요. 좌석 번호와 예약 가능 여부는 항공사 좌석표에서 확인하세요.'
                 : '좌석도 기준 추천이에요. 실제 좌석 선택 가능 여부는 항공사에서 확인하세요.'}</p>
-              {!common && <SeatMap layout={layout} cabin={cabin} example={outcome.result.example} />}
             </>
           ) : outcome.alternatives.length ? (
             <>
@@ -269,6 +274,8 @@ export default function SeatRecommendation({ layout, common = false }) {
           )}
         </section>
       )}
+      {!common && outcome?.result && <SeatMap layout={layout} cabin={cabin} example={outcome.result.example} />}
+      {!common && !outcome && size > 1 && preview && <SeatMap layout={layout} cabin={cabin} candidates={preview.eligible} />}
     </Panel>
   )
 }
