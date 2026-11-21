@@ -18,6 +18,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState('')
   const [showSeatMap, setShowSeatMap] = useState(false)
+  const [selectedLayoutId, setSelectedLayoutId] = useState(null)
   const flightLayouts = useMemo(
     () => layouts && flight ? layoutsForFlight(layouts, flight) : null,
     [layouts, flight],
@@ -52,6 +53,9 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         setRefreshMessage('같은 항공편을 확인하지 못했어요. 항공편을 다시 조회해 주세요.')
         return
       }
+      if (latest.aircraft_type !== flight.aircraft_type || latest.aircraft_registration !== flight.aircraft_registration) {
+        setSelectedLayoutId(null)
+      }
       onFlightUpdate(flight, latest)
       setRefreshMessage('최신 운항 정보를 확인했어요.')
     } catch {
@@ -76,10 +80,13 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   }
   if (!flightLayouts) return <p role="status">좌석 정보를 불러오는 중이에요.</p>
 
-  const { airlineCode, basis, layout, publishedLayouts } = flightLayouts
+  const { airlineCode, basis, layout: automaticLayout, publishedLayouts } = flightLayouts
   const bookingUrl = bookingLinks[airlineCode]
-  const common = basis === 'common'
-  const canShowSeatMap = airlineCode === 'TW' && publishedLayouts.length > 0
+  const selectedLayout = !automaticLayout && publishedLayouts.find(({ id }) => id === selectedLayoutId)
+  const layout = automaticLayout || selectedLayout
+  const common = basis === 'common' && Boolean(automaticLayout)
+  const canChooseLayout = !automaticLayout && publishedLayouts.length > 0
+  const canShowSeatMap = canChooseLayout || (airlineCode === 'TW' && publishedLayouts.length > 0)
 
   return (
     <div className="seat-guide">
@@ -97,14 +104,20 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
           <p className="field-help">기체 등록번호 {flight.aircraft_registration}로 확인한 배치 · {layout.title}</p>
         ) : basis === 'aircraft' ? (
           <p className="field-help">기종 기준 좌석 배치 · {layout.title}</p>
+        ) : selectedLayout ? (
+          <p className="field-help">선택한 좌석표 기준 · {selectedLayout.title}</p>
         ) : (
           <div className="seat-layout-notice">
-            <strong>이 항공편의 정확한 좌석 배치가 아직 확인되지 않았어요</strong>
-            <p className="field-help">{common && layout
+            <strong>{!publishedLayouts.length
+              ? '이 항공편에 연결할 수 있는 좌석표가 없어요'
+              : flight.aircraft_type
+                ? '이 항공편의 정확한 좌석 배치가 아직 확인되지 않았어요'
+                : '운항 정보에 항공기 기종이 아직 없어요'}</strong>
+            <p className="field-help">{common
               ? '가능한 배치에 공통으로 있는 조건으로 추천해 드려요. 정확한 좌석 번호는 항공사에서 확인하세요.'
-              : canShowSeatMap
-                ? '아래에서 항공사가 공개한 좌석표를 둘러볼 수 있어요.'
-                : '예약 내역의 좌석 배정 화면에서 이 항공편의 좌석표를 확인할 수 있어요.'}
+              : canChooseLayout
+                ? '예약 화면에서 본 좌석표를 찾아 선택하면 좌석 추천을 받을 수 있어요.'
+                : '이 항공편의 좌석도는 항공사 예약 내역에서 확인할 수 있어요.'}
             </p>
           </div>
         )}
@@ -112,7 +125,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
           {canShowSeatMap ? (
             <button className="button secondary" type="button" aria-expanded={showSeatMap}
               aria-controls="flight-seat-preview" onClick={() => setShowSeatMap((open) => !open)}>
-              {showSeatMap ? '좌석표 닫기' : '좌석표 보기'}
+              {showSeatMap ? '좌석표 닫기' : canChooseLayout && !selectedLayout ? '좌석표를 보고 추천받기' : '좌석표 보기'}
             </button>
           ) : bookingUrl && (
             <a className="button secondary" href={bookingUrl} target="_blank" rel="noopener noreferrer">
@@ -132,6 +145,11 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
                 layouts={publishedLayouts}
                 aircraftKnown={Boolean(flight.aircraft_type)}
                 bookingUrl={bookingUrl}
+                selectedLayoutId={selectedLayoutId}
+                onUseLayout={canChooseLayout ? (id) => {
+                  setSelectedLayoutId(id)
+                  setShowSeatMap(false)
+                } : undefined}
               />
             )}
           </div>

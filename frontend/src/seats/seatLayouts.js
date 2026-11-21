@@ -50,20 +50,22 @@ function commonSeatLayout(choices) {
 }
 
 export function layoutsForFlight(layouts, flight) {
-  const flightNumber = flight.operating_flight || flight.flight_number
+  const operatingNumber = String(flight.operating_flight ?? '').replace(/\s+/g, '').toUpperCase()
+  const flightNumber = /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(operatingNumber) ? operatingNumber : flight.flight_number
   const airlineCode = flightNumber.trim().slice(0, 2).toUpperCase()
-  const aircraft = flight.aircraft_type?.trim().toUpperCase()
+  const aircraft = String(flight.aircraft_type ?? '').trim().toUpperCase()
   const verified = flight.verified_seat_layout
-  const types = [].concat(aircraftAliases[aircraft] || aircraft).map((type) => type?.toUpperCase())
-  const choices = layouts.filter(({ layout }) =>
-    layout.airline_code === airlineCode && (!aircraft || types.includes(layout.aircraft_type.toUpperCase())),
-  )
-  const registered = flight.aircraft_registration && verified && choices.find(({ layout }) =>
+  const carrierLayouts = layouts.filter(({ layout }) => layout.airline_code === airlineCode)
+  const registered = flight.aircraft_registration && verified && carrierLayouts.find(({ layout }) =>
     layout.airline_code === verified.airline_code
     && layout.aircraft_type === verified.aircraft_type
     && layout.layout_version === verified.layout_version,
   )
   if (registered) return { airlineCode, basis: 'registration', layout: registered, publishedLayouts: [registered] }
+  const types = [aircraftAliases[aircraft] || aircraft].flat().map((type) => type.toUpperCase())
+  const choices = aircraft
+    ? carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
+    : carrierLayouts
   if (aircraft && choices.length === 1) {
     return { airlineCode, basis: 'aircraft', layout: choices[0], publishedLayouts: choices }
   }
