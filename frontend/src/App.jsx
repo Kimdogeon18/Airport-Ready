@@ -86,17 +86,33 @@ export default function App() {
     setHomeVersion((version) => version + 1)
   }
 
-  function saveFlightSearch(search) {
+  function saveFlightSearch(search, savedLayout) {
+    const flight = search.flights.length === 1 ? search.flights[0] : null
     setTrip({
       flightSearch: search,
-      selectedFlightIndex: search.flights.length === 1 ? 0 : null,
+      selectedFlightIndex: flight ? 0 : null,
       departurePlan: null,
+      seatChoice: flight && savedLayout ? { key: flightKey(flight, search.departure_date), layout: savedLayout } : null,
     })
   }
 
-  function openSavedFlight(search) {
-    saveFlightSearch(search)
+  function openSavedFlight(search, savedLayout) {
+    saveFlightSearch(search, savedLayout)
     window.location.hash = 'result'
+  }
+
+  function selectSeatLayout(index, layout) {
+    setTrip((previous) => {
+      const search = previous.flightSearch
+      const flight = search?.flights[index]
+      if (!flight || search !== flightSearch) return previous
+      return {
+        ...previous,
+        selectedFlightIndex: index,
+        departurePlan: previous.selectedFlightIndex === index ? previous.departurePlan : null,
+        seatChoice: { key: flightKey(flight, search.departure_date), layout },
+      }
+    })
   }
 
   function selectFlight(index) {
@@ -114,10 +130,13 @@ export default function App() {
       if (search?.flights[index] !== original) return previous
       const flights = search.flights.map((flight, position) => position === index ? latest : flight)
       const samePlanInputs = flightKey(original, search.departure_date) === flightKey(latest, search.departure_date)
+      const sameSeatInputs = samePlanInputs && original.aircraft_type === latest.aircraft_type
+        && original.aircraft_registration === latest.aircraft_registration
       return {
         ...previous,
         flightSearch: { ...search, flights },
         departurePlan: samePlanInputs ? previous.departurePlan : null,
+        seatChoice: sameSeatInputs ? previous.seatChoice : null,
       }
     })
   }
@@ -140,8 +159,12 @@ export default function App() {
 
   const pageProps = {
     flight: { onResult: saveFlightSearch },
-    result: { onSelect: selectFlight },
-    seats: { onFlightUpdate: updateSelectedFlight },
+    result: { onSelect: selectFlight, seatChoice: trip.seatChoice, onSeatLayoutChange: selectSeatLayout },
+    seats: {
+      onFlightUpdate: updateSelectedFlight,
+      seatChoice: trip.seatChoice?.key === selectedFlightKey ? trip.seatChoice.layout : undefined,
+      onSeatLayoutChange: (layout) => selectSeatLayout(selectedFlightIndex, layout),
+    },
     departure: { onCalculated: saveDeparturePlan },
     alerts: { recommendedLeaveAt },
     trips: { onOpen: openSavedFlight },

@@ -56,6 +56,7 @@
 .seat-pattern-card:hover, .seat-pattern-card[aria-pressed="true"] { border-color: var(--accent); }
 .seat-pattern-card[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); background: #f3f8ff; }
 .seat-pattern-preview { display: grid; gap: 4px; }
+.seat-pattern-limit { color: var(--muted); font-size: 12px; }
 .seat-pattern-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
 .seat-pattern-row > span:first-child { min-width: 33px; }
 .seat-pattern-group { display: inline-flex; gap: 2px; }
@@ -73,6 +74,9 @@
 .seat-pattern-seat[data-chosen] { background: #ffd45c; border-color: #dfb940; color: #25210e; }
 .seat-conditions { margin-bottom: 12px; padding: 4px 12px; }
 .seat-conditions legend { padding-inline: 4px; font-weight: 700; font-size: 14px; }
+.seat-alternative.option { align-items: flex-start; }
+.seat-alternative-conditions { display: grid; gap: 5px; font-size: 13px; }
+.seat-alternative-conditions > span { display: flex; flex-wrap: wrap; column-gap: 10px; }
 .seat-condition-options { display: flex; flex-wrap: wrap; column-gap: 20px; }
 .seat-priority h3, .seat-recommendation-result h3 { font-size: 16px; }
 .seat-priority li { padding: 4px 0; }

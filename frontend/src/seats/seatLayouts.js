@@ -23,6 +23,15 @@ export async function loadSeatLayouts() {
   return layouts
 }
 
+export function findSeatLayout(layouts, selection) {
+  if (!selection) return undefined
+  return layouts.find(({ layout }) =>
+    layout.airline_code === selection.airline_code
+    && layout.aircraft_type === selection.aircraft_type
+    && layout.layout_version === selection.layout_version,
+  )
+}
+
 function commonSeatLayout(choices) {
   const [first, ...otherLayouts] = choices
   const otherRows = otherLayouts.map(({ rows }) => new Set(rows.map((row) => JSON.stringify(row))))
@@ -56,11 +65,7 @@ export function layoutsForFlight(layouts, flight) {
   const aircraft = String(flight.aircraft_type ?? '').trim().toUpperCase()
   const verified = flight.verified_seat_layout
   const carrierLayouts = layouts.filter(({ layout }) => layout.airline_code === airlineCode)
-  const registered = flight.aircraft_registration && verified && carrierLayouts.find(({ layout }) =>
-    layout.airline_code === verified.airline_code
-    && layout.aircraft_type === verified.aircraft_type
-    && layout.layout_version === verified.layout_version,
-  )
+  const registered = flight.aircraft_registration && findSeatLayout(carrierLayouts, verified)
   if (registered) return { airlineCode, basis: 'registration', layout: registered, publishedLayouts: [registered] }
   // Incheon's 773 feed can disagree with the 777-300ER shown in Korean Air bookings.
   const alias = airlineCode === 'KE' && ['773', 'B773'].includes(aircraft)

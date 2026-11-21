@@ -29,6 +29,9 @@
   background: #fff;
 }
 .cabin-legend .cabin-legend-recommended::before { border-color: var(--seat-sign); background: var(--seat-sign); }
+.cabin-legend .cabin-legend-candidate::before { border-color: #ce9d08; background: #fff0ad; }
+.cabin-feature-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0; margin: 0 0 10px; list-style: none; font-size: 12px; }
+.cabin-feature-legend li { display: inline-flex; align-items: center; gap: 4px; }
 .cabin-toolbar label.cabin-highlight { display: flex; align-items: center; gap: 8px; margin: 0; }
 .cabin-highlight select { min-width: 102px; }
 
@@ -84,7 +87,7 @@
   display: grid;
   place-items: center;
   width: clamp(23px, 3.5vw, 28px);
-  height: 28px;
+  height: 32px;
   padding: 0;
   border: 2px solid var(--seat-border);
   border-radius: 6px 6px 4px 4px;
@@ -95,11 +98,15 @@
 }
 .cabin-seat-gap { visibility: hidden; }
 .cabin-seat:not(.cabin-seat-gap):hover { background: #e8f2ff; }
-.cabin-seat[data-emphasized], .cabin-seat[data-candidate], .cabin-seat[data-recommended] {
+.cabin-seat[data-candidate] { border-color: #ce9d08; background: #fff0ad; color: var(--seat-sign-ink); }
+.cabin-seat[data-emphasized], .cabin-seat[data-recommended] {
   border-color: var(--seat-sign);
   background: var(--seat-sign);
   color: var(--seat-sign-ink);
 }
+.cabin-seat:has(.cabin-seat-markers) { grid-template-rows: 1fr 10px; }
+.cabin-seat-markers { display: flex; justify-content: center; align-items: flex-end; width: 100%; }
+.cabin-seat-markers svg { flex: 0 1 9px; min-width: 0; }
 .cabin-seat[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
 .cabin-seat-exit {
   position: absolute;
@@ -157,7 +164,7 @@
   .cabin-scroll { max-height: min(450px, 56svh); padding: 8px; overscroll-behavior-inline: contain; }
   .cabin-fuselage { padding-inline: 6px; }
   .cabin-row { grid-template-columns: 18px minmax(0, 1fr) 18px; }
-  .cabin-seat { width: 30px; height: 32px; font-size: 12px; }
+  .cabin-seat { width: 30px; height: 34px; font-size: 12px; }
   .cabin-seat-details { order: -1; }
   .cabin-seat-details dl { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   .cabin-seat-details dl div { grid-template-columns: auto 1fr; }

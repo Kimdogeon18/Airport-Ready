@@ -3,7 +3,7 @@ import Panel from '../components/Panel.jsx'
 import { fetchFlights } from '../flightApi.js'
 import PublishedSeatMap from '../seats/PublishedSeatMap.jsx'
 import SeatRecommendation from '../seats/SeatRecommendation.jsx'
-import { layoutsForFlight, loadSeatLayouts } from '../seats/seatLayouts.js'
+import { findSeatLayout, layoutsForFlight, loadSeatLayouts } from '../seats/seatLayouts.js'
 import './SeatGuide.css'
 
 const bookingLinks = {
@@ -12,13 +12,12 @@ const bookingLinks = {
   YP: 'https://www.airpremia.com/a/ko/booking/my-trip',
 }
 
-export default function SeatGuide({ flight, search, onFlightUpdate }) {
+export default function SeatGuide({ flight, search, seatChoice, onSeatLayoutChange, onFlightUpdate }) {
   const [layouts, setLayouts] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState('')
   const [showSeatMap, setShowSeatMap] = useState(false)
-  const [selectedLayoutId, setSelectedLayoutId] = useState(null)
   const flightLayouts = useMemo(
     () => layouts && flight ? layoutsForFlight(layouts, flight) : null,
     [layouts, flight],
@@ -53,9 +52,6 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         setRefreshMessage('같은 항공편을 확인하지 못했어요. 항공편을 다시 조회해 주세요.')
         return
       }
-      if (latest.aircraft_type !== flight.aircraft_type || latest.aircraft_registration !== flight.aircraft_registration) {
-        setSelectedLayoutId(null)
-      }
       onFlightUpdate(flight, latest)
       setRefreshMessage('최신 운항 정보를 확인했어요.')
     } catch {
@@ -83,7 +79,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const { airlineCode, basis, layout: automaticLayout, publishedLayouts } = flightLayouts
   const bookingUrl = bookingLinks[airlineCode]
   const canChooseLayout = basis === 'common' || (!automaticLayout && publishedLayouts.length > 0)
-  const selectedLayout = canChooseLayout && publishedLayouts.find(({ id }) => id === selectedLayoutId)
+  const selectedLayout = canChooseLayout && findSeatLayout(publishedLayouts, seatChoice)
   const layout = selectedLayout || automaticLayout
   const common = basis === 'common' && Boolean(automaticLayout) && !selectedLayout
   const canShowSeatMap = canChooseLayout || (airlineCode === 'TW' && publishedLayouts.length > 0)
@@ -116,7 +112,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
             <p className="field-help">{common
               ? '후보에 공통으로 있는 배열로 먼저 추천해요. 예약 화면과 같은 좌석표를 고르면 배치도에서 좌석도 볼 수 있어요.'
               : canChooseLayout
-                ? '예약 화면에서 본 좌석표를 찾아 선택하면 좌석 추천을 받을 수 있어요.'
+                ? '공통으로 추천할 배열을 찾지 못했어요. 예약 화면과 같은 좌석표를 선택해 주세요.'
                 : '이 항공편의 좌석도는 항공사 예약 내역에서 확인할 수 있어요.'}
             </p>
           </div>
@@ -134,7 +130,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
           )}
           {selectedLayout && automaticLayout && (
             <button className="button secondary" type="button" onClick={() => {
-              setSelectedLayoutId(null)
+              onSeatLayoutChange(null)
               setShowSeatMap(false)
             }}>공통 배치로 돌아가기</button>
           )}
@@ -151,9 +147,9 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
                 layouts={publishedLayouts}
                 aircraftKnown={Boolean(flight.aircraft_type)}
                 bookingUrl={bookingUrl}
-                selectedLayoutId={selectedLayoutId}
+                selectedLayoutId={selectedLayout?.id}
                 onUseLayout={canChooseLayout ? (id) => {
-                  setSelectedLayoutId(id)
+                  onSeatLayoutChange(publishedLayouts.find((item) => item.id === id).layout)
                   setShowSeatMap(false)
                 } : undefined}
               />

@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react'
 import { airlines } from '../airlines.js'
 import Icon from '../components/Icon.jsx'
 import Panel from '../components/Panel.jsx'
 import SaveTripButton from '../alerts/SaveTripButton.jsx'
+import { findSeatLayout, layoutsForFlight, loadSeatLayouts } from '../seats/seatLayouts.js'
+import { flightKey } from '../tripSession.js'
 import './FlightResult.css'
 
 const sources = {
@@ -11,7 +14,7 @@ const sources = {
   saved: '저장한 항공편 정보',
 }
 
-function FlightDetails({ flight, searchedNumber, departureDate, onSelect }) {
+function FlightDetails({ flight, searchedNumber, departureDate, layouts, seatChoice, onSeatLayoutChange, onSelect }) {
   const airline = airlines.find(({ code }) => code === flight.flight_number.slice(0, 2))
   const details = [
     ['출발일', departureDate],
@@ -22,6 +25,9 @@ function FlightDetails({ flight, searchedNumber, departureDate, onSelect }) {
     ['운항 정보 표기', flight.flight_number !== searchedNumber ? flight.flight_number : null],
     ['실제 운항편', flight.operating_flight],
   ].filter(([, value]) => value)
+  const candidates = layouts ? layoutsForFlight(layouts, flight) : null
+  const canChoose = candidates?.publishedLayouts.length > 0 && !['aircraft', 'registration'].includes(candidates.basis)
+  const selectedLayout = canChoose ? findSeatLayout(candidates.publishedLayouts, seatChoice) : undefined
 
   return (
     <article className="flight-result">
@@ -68,18 +74,44 @@ function FlightDetails({ flight, searchedNumber, departureDate, onSelect }) {
           {flight.source === 'schedule' && <p>변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
           {flight.source === 'saved' && <p>최신 운항 정보를 확인하지 못했어요. 변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
         </div>
+        {canChoose && (
+          <label className="flight-result-layout">
+            추천에 사용할 좌석표
+            <select value={selectedLayout?.id ?? ''} onChange={(event) => {
+              const option = candidates.publishedLayouts.find(({ id }) => id === event.target.value)
+              onSeatLayoutChange(option?.layout ?? null)
+            }}>
+              <option value="">모르겠어요 · 공통 조건으로 추천</option>
+              {candidates.publishedLayouts.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+            </select>
+          </label>
+        )}
         <div className="actions">
           {onSelect && <button className="button" type="button" onClick={onSelect}>이 항공편 선택</button>}
           {flight.source === 'saved'
             ? <a className="button secondary" href="#trips">내 항공편 보기</a>
-            : <SaveTripButton flight={flight} departureDate={departureDate} />}
+            : <SaveTripButton flight={flight} departureDate={departureDate}
+                seatChoice={selectedLayout?.layout ?? (seatChoice === null ? null : undefined)} />}
         </div>
       </div>
     </article>
   )
 }
 
-export default function FlightResult({ search, onSelect }) {
+export default function FlightResult({ search, onSelect, seatChoice, onSeatLayoutChange }) {
+  const [layouts, setLayouts] = useState(null)
+  const hasFlights = Boolean(search?.flights.length)
+  useEffect(() => {
+    if (!hasFlights) return
+    let active = true
+    loadSeatLayouts().then((data) => {
+      if (active) setLayouts(data)
+    }).catch(() => {
+      // The rest of the flight result remains available if the seat data fails to load.
+    })
+    return () => { active = false }
+  }, [hasFlights])
+
   if (!search || search.flights.length === 0) {
     return (
       <Panel title={search ? '조건에 맞는 항공편을 찾지 못했어요' : '조회한 항공편이 없어요'}>
@@ -95,10 +127,13 @@ export default function FlightResult({ search, onSelect }) {
       <div className="flight-result-list">
         {search.flights.map((flight, index) => (
           <FlightDetails
-            key={[search.departure_date, flight.flight_number, flight.departure_airport, flight.arrival_airport, flight.scheduled_departure].join('-')}
+            key={flightKey(flight, search.departure_date)}
             flight={flight}
             searchedNumber={search.flightNumber}
             departureDate={search.departure_date}
+            layouts={layouts}
+            seatChoice={seatChoice?.key === flightKey(flight, search.departure_date) ? seatChoice.layout : undefined}
+            onSeatLayoutChange={(layout) => onSeatLayoutChange(index, layout)}
             onSelect={search.flights.length > 1 ? () => onSelect(index) : undefined}
           />
         ))}

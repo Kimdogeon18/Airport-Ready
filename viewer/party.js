@@ -215,5 +215,5 @@ export function recommendParty(layout, blocks, pattern, priorities, passengers, 
     }
   }
 
-  return { result: null, alternatives: alternatives.filter(requested => requested.some(keys => keys.length)) };
+  return { result: null, alternatives };
 }

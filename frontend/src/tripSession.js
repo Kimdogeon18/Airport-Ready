@@ -1,5 +1,5 @@
 const storageKey = 'airport-ready-trip'
-export const emptyTrip = { flightSearch: null, selectedFlightIndex: null, departurePlan: null }
+export const emptyTrip = { flightSearch: null, selectedFlightIndex: null, departurePlan: null, seatChoice: null }
 
 export function readTrip() {
   try {

@@ -72,7 +72,7 @@ function SavedFlights({ onOpen }) {
       flightNumber: trip.flight_number,
       departure_date: trip.flight_date,
       flights: flights.length ? flights : [savedFlight(trip)],
-    })
+    }, trip.seat_layout)
   }
 
   if (list.error) return (

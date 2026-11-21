@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { partyRowKey } from '../../../viewer/party.js'
 
 function PatternRows({ layout, match, common }) {
@@ -31,20 +32,26 @@ function PatternRows({ layout, match, common }) {
   })
 }
 
-export default function SeatPatternCards({ layout, options, chosen, preview, common, onSelect }) {
+export default function SeatPatternCards({ layout, options, chosen, sameRowMatches, common, onSelect }) {
+  const cardGroup = useId()
   return (
     <fieldset className="seat-patterns">
       <legend>어떻게 나눠 앉으실래요?</legend>
       <div className="seat-pattern-list">
         {options.map((option) => {
           const active = option.key === chosen?.key
+          const sameRowMatch = sameRowMatches?.get(option.key)
+          const incompatible = sameRowMatches && !sameRowMatch
+          const id = cardGroup + '-' + option.key
           return (
             <button className="seat-pattern-card" type="button" key={option.key}
+              aria-labelledby={id} aria-describedby={incompatible ? id + '-limit' : undefined}
               aria-pressed={active} onClick={() => onSelect(option.key)}>
-              <strong>{option.label}</strong>
+              <strong id={id}>{option.label}</strong>
               <span className="seat-pattern-preview" aria-hidden="true">
-                <PatternRows layout={layout} match={active && preview ? preview : option.match} common={common} />
+                <PatternRows layout={layout} match={sameRowMatch || option.match} common={common} />
               </span>
+              {incompatible && <span className="seat-pattern-limit" id={id + '-limit'}>한 열에 앉기 어려워요</span>}
             </button>
           )
         })}

@@ -33,6 +33,12 @@ from app.time_utils import KOREA_TIME, utc_for_database
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 
 
+class SeatLayoutReference(BaseModel):
+    airline_code: str = Field(max_length=3)
+    aircraft_type: str = Field(max_length=20)
+    layout_version: str = Field(max_length=30)
+
+
 class TripIn(BaseModel):
     flight_number: str = Field(max_length=10)
     departure_date: date
@@ -44,6 +50,7 @@ class TripIn(BaseModel):
     aircraft_type: str | None = Field(default=None, max_length=20)
     aircraft_registration: str | None = Field(default=None, max_length=10)
     status: str | None = Field(default=None, max_length=20)
+    seat_layout: SeatLayoutReference | None = None
 
 
 def ensure_trip_airports(db: Session, departure: str | None, arrival: str | None) -> None:
@@ -106,6 +113,7 @@ def _to_utc(db: Session, day: date, hhmm: str | None, airport: str | None) -> da
 
 
 def _out(t: Trip) -> dict:
+    layout = t.layout
     return {
         "trip_id": t.trip_id, "flight_number": t.flight_number, "flight_date": t.flight_date.isoformat(),
         "departure_at": t.departure_at.isoformat() + "Z" if t.departure_at else None,
@@ -113,6 +121,11 @@ def _out(t: Trip) -> dict:
         "airline_code": t.airline_code, "terminal": t.terminal, "gate": t.gate,
         "aircraft_type": t.aircraft_type, "aircraft_registration": t.aircraft_registration,
         "layout_id": t.layout_id, "flight_status": t.flight_status,
+        "seat_layout": {
+            "airline_code": layout.airline_code,
+            "aircraft_type": layout.aircraft_type,
+            "layout_version": layout.layout_version,
+        } if layout else None,
         "active_notifications": sum(1 for n in t.notifications if n.setting_status == "active"),
     }
 
@@ -143,8 +156,19 @@ def save_trip(body: TripIn, user: User = Depends(current_user), db: Session = De
     found = candidate_layouts(db, trip.airline_code, trip.aircraft_type, trip.aircraft_registration)
     if found["confirmed"]:
         trip.layout_id = found["layout_id"]
-    elif trip.layout_id not in {c["layout_id"] for c in found["candidates"]}:
-        trip.layout_id = None  # 기종이 바뀌었으면 예전에 고른 배치는 버린다
+    elif "seat_layout" in body.model_fields_set and body.seat_layout is None:
+        trip.layout_id = None
+    else:
+        choice = body.seat_layout
+        selected = None
+        if choice and choice.airline_code == trip.airline_code:
+            selected = next((item for item in found["candidates"]
+                             if item["aircraft_type"] == choice.aircraft_type
+                             and item["layout_version"] == choice.layout_version), None)
+        if selected:
+            trip.layout_id = selected["layout_id"]
+        elif trip.layout_id not in {c["layout_id"] for c in found["candidates"]}:
+            trip.layout_id = None
     db.commit()
     out = _out(trip)
     out["layout"] = found
@@ -154,7 +178,7 @@ def save_trip(body: TripIn, user: User = Depends(current_user), db: Session = De
 @router.get("")
 def my_trips(user: User = Depends(current_user), db: Session = Depends(get_db)):
     trips = db.scalars(select(Trip).where(Trip.user_id == user.user_id)
-                       .options(selectinload(Trip.notifications))
+                       .options(selectinload(Trip.notifications), selectinload(Trip.layout))
                        .order_by(Trip.departure_at.is_(None), Trip.departure_at, Trip.trip_id)).all()
     return [_out(t) for t in trips]
 

@@ -75,3 +75,19 @@ def test_trip_layout_flow(client):
     assert changed["layout_id"] == ids["789"] and changed["layout"]["reason"] == "only_layout"
     login(client, "other-user")
     assert client.get(f"/api/trips/{tid}/layouts").status_code == 404
+
+
+def test_save_trip_carries_an_explicit_layout_choice_and_can_clear_it(client):
+    with client.db() as db:
+        ids = _layouts(db)
+    login(client)
+    flight = flight_payload()
+    choice = {"airline_code": "KE", "aircraft_type": "B777-300ER", "layout_version": "328"}
+    saved = client.post("/api/trips", json={**flight, "seat_layout": choice})
+    assert saved.status_code == 201
+    assert saved.json()["layout_id"] == ids["328"]
+    assert client.get("/api/trips").json()[0]["seat_layout"] == choice
+    assert client.post("/api/trips", json=flight).json()["seat_layout"] == choice
+    wrong = {"airline_code": "KE", "aircraft_type": "B787-9", "layout_version": "278"}
+    assert client.post("/api/trips", json={**flight, "seat_layout": wrong}).json()["seat_layout"] == choice
+    assert client.post("/api/trips", json={**flight, "seat_layout": None}).json()["seat_layout"] is None
