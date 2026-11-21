@@ -2,11 +2,13 @@
 카카오 로그인 + 로그인 방식별 알림(구글→Gmail, 카카오→카카오톡) 테스트. 외부 서버는 가짜로 바꾼다.
 """
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from sqlalchemy import select
 
 from app.auth import kakao, service
+from app.auth.kakao import exchange_code as exchange_kakao_code
 from app.models import KakaoToken, NotificationDelivery, NotificationSetting, Trip, User
 from app.notify import dispatcher, senders
 
@@ -86,6 +88,37 @@ def test_kakao_relogin_same_user(client, kakao_env):
         assert len(db.scalars(select(User)).all()) == 1
 
 
+def test_team_kakao_login_reports_missing_secret_and_succeeds_with_it(client, kakao_env, monkeypatch):
+    monkeypatch.setattr(kakao, "exchange_code", exchange_kakao_code)
+
+    class TokenResponse:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    def grant_token(url, *, data, timeout):
+        assert url == kakao.TOKEN
+        assert data["redirect_uri"] == kakao_env["KAKAO_REDIRECT_URI"]
+        if data.get("client_secret") != "test-secret":
+            return TokenResponse(401, {"error_code": "KOE010", "error_description": "private provider details"})
+        return TokenResponse(200, KAKAO_TOKENS)
+
+    monkeypatch.setattr(kakao.requests, "post", grant_token)
+    monkeypatch.delenv("KAKAO_CLIENT_SECRET", raising=False)
+    failed = kakao_login(client)
+    message = parse_qs(urlsplit(failed.headers["location"]).query)["login_error"][0]
+    assert "KOE010" in message and "KAKAO_CLIENT_SECRET" in message
+    assert "private provider details" not in message
+    assert client.get("/api/auth/me").status_code == 401
+
+    monkeypatch.setenv("KAKAO_CLIENT_SECRET", "test-secret")
+    assert kakao_login(client).headers["location"] == "http://localhost:5173/trips/1"
+    assert client.get("/api/auth/me").json()["auth_provider"] == "kakao"
+
+
 # ---------------------------------------------------------------- 로그인 방식별 알림
 
 def test_google_user_gets_email(client, outbox):
@@ -107,6 +140,19 @@ def test_google_user_without_verified_email_has_no_channel(client, outbox):
     client.post("/api/auth/google", json={"credential": "unverified-email"})
     assert client.get("/api/auth/me").json()["notify_channel"] is None
     assert client.post("/api/notifications/test").status_code == 502
+
+
+def test_missing_smtp_uses_the_inbox(client, monkeypatch):
+    monkeypatch.delenv("MAIL_USERNAME", raising=False)
+    monkeypatch.delenv("MAIL_PASSWORD", raising=False)
+    user = client.post("/api/auth/google", json={"credential": "good-token"}).json()
+    assert user["notify_channel"] is None
+    trip_id = add_trip(client, user["user_id"])
+    response = client.post("/api/notifications", json={
+        "trip_id": trip_id, "notification_type": "checkin", "receive_consent": True,
+    })
+    assert response.status_code == 201
+    assert response.json()["delivery_method"] == "in_app"
 
 
 # ---------------------------------------------------------------- 알림 신청 (UC-04)

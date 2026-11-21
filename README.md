@@ -24,8 +24,7 @@ python scripts/seed.py          # 공항 6개 + 좌석 배치 37개(좌석 10,09
 python scripts/check_apis.py    # 외부 API 동작 확인
 ```
 
-- **API 키:** 팀 공용 키가 `backend/api.env` 에 들어 있어 받으면 바로 동작한다. **이 저장소를 공개(Public)로 바꾸지 말 것** — 키가 노출된다.
-- `backend/.env`(각자 DB 비밀번호)는 저장소에 올리지 않는다(`.gitignore`).
+- 로컬 API 키는 `backend/.env`에 설정하거나 `API_ENV_FILE`로 별도 파일을 지정한다. 이전부터 사용하던 로컬 `backend/api.env`도 자동으로 읽는다. 키와 DB 비밀번호는 저장소에 올리지 않는다.
 
 ## 웹사이트 실행
 

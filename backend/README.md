@@ -70,7 +70,7 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 
 ## 외부 API (`app/external/`)
 
-키는 팀 공용 `backend/api.env`(저장소에 포함, 저장소 공개 금지)에서 자동으로 읽는다. 다른 파일을 쓰려면 `.env` 의 `API_ENV_FILE` 에 경로를 적는다. 항목: `DATA_GO_KR_KEY_IIAC`, `DATA_GO_KR_KEY_KAC`, `KAKAO_REST_API_KEY`, `KAKAO_JAVASCRIPT_KEY` 로 넣는다.
+키는 서버 환경 변수나 로컬 `backend/.env`에 설정한다. 별도 파일의 경로는 `API_ENV_FILE`로 지정할 수 있고, 기존 로컬 `backend/api.env`도 읽는다. 공항과 지도 API에는 `DATA_GO_KR_KEY_IIAC`, `DATA_GO_KR_KEY_KAC`, `KAKAO_REST_API_KEY`, `KAKAO_JAVASCRIPT_KEY`를 사용한다.
 `python scripts/check_apis.py` 로 전부 한 번에 확인한다(키는 출력하지 않음).
 
 | 모듈 · 함수 | 쓰는 기능 | 비고 |
@@ -103,7 +103,9 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 ## 로그인과 알림
 
 - Google 로그인은 Google Cloud의 웹 OAuth 클라이언트 ID와 승인된 JavaScript 원본이 필요하다. 개발 주소는 `http://localhost`와 `http://localhost:5173`을 사용한다.
-- 카카오 로그인은 개발자 콘솔에 백엔드의 `KAKAO_REDIRECT_URI`를 등록한다. 카카오톡 알림은 계정에 메시지 전송 동의가 있어야 하고, 이메일 알림은 SMTP 계정이 필요하다. 외부 발송 수단이 없는 경우에는 서비스 수신함에서 읽을 수 있다.
+- 로컬에서는 기존 `backend/.env`에 팀 앱의 `KAKAO_REST_API_KEY`와 `KAKAO_CLIENT_SECRET`을 설정한 뒤 백엔드를 재시작한다. `.env`가 없다면 `backend/.env.example`을 복사해 만든다. 비밀값은 팀 비밀번호 관리자 등 권한이 제한된 채널에서 공유한다. `.env`에 적힌 빈 값도 로컬 `api.env` 값보다 우선하므로 키는 한 파일에 모아 두는 편이 편하다.
+- 카카오 Developers에서 **카카오 로그인**을 켜고, 사용하는 **REST API 키**에 `http://localhost:8000/api/auth/kakao/callback`을 등록한다. 브라우저에서는 `http://localhost:5173`으로 접속한다. `KOE010`은 시크릿, `KOE006`은 콜백 URI 설정을 확인한다. 테스트 앱에서 `KOE005`가 뜨면 팀원 계정을 앱 멤버에 추가한다. [카카오 로그인 설정](https://developers.kakao.com/docs/ko/kakaologin/prerequisite)
+- 카카오톡 알림은 메시지 전송 동의가 있어야 하고, 이메일 알림은 SMTP 계정이 필요하다. 외부 발송 수단이 없는 경우에는 서비스 수신함에서 읽을 수 있다.
 - 실행 중인 API 서버가 예약된 알림을 처리한다. 별도 확인용으로 `python scripts/run_auth_demo.py`를 실행하면 `/auth-demo`와 `/seatmap-demo`를 열 수 있다.
 
 ## 내 항공편과 좌석 배치

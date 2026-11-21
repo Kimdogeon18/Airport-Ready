@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app import settings
 from app.database import get_db
 from app.models import User
+from app.notify.senders import channel_for
 
 from . import kakao, service
 
@@ -45,15 +46,9 @@ class UserOut(BaseModel):
     notify_channel: str | None  # "email" · "kakao" · None(받을 수단 없음)
 
 
-def notify_channel(u: User) -> str | None:
-    if u.auth_provider == "kakao":
-        return "kakao" if u.kakao_token and u.kakao_token.can_send_talk() else None
-    return "email" if u.email else None
-
-
 def _out(u: User) -> UserOut:
     return UserOut(user_id=u.user_id, auth_provider=u.auth_provider, email=u.email,
-                   display_name=u.display_name, notify_channel=notify_channel(u))
+                   display_name=u.display_name, notify_channel=channel_for(u))
 
 
 def _set_session(response: Response, token: str) -> None:
@@ -144,6 +139,12 @@ def kakao_callback(code: str | None = None, state: str | None = None, error: str
         session_token = service.new_session(db, user)
     except service.AuthConfigError as e:
         raise HTTPException(503, str(e)) from None
+    except kakao.KakaoTokenError as e:
+        if e.provider_code == "KOE010":
+            return fail("카카오 로그인 설정 오류 (KOE010). 서버의 KAKAO_CLIENT_SECRET을 확인해 주세요.")
+        if e.provider_code == "KOE006":
+            return fail("카카오 로그인 설정 오류 (KOE006). 등록된 리다이렉트 URI를 확인해 주세요.")
+        return fail("카카오 토큰 발급에 실패했어요. 다시 로그인해 주세요.")
     except service.AuthError:
         db.rollback()
         return fail("카카오 로그인에 실패했어요")

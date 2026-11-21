@@ -1,5 +1,5 @@
 """
-설정 값 읽기. backend/.env(각자 DB 주소 등) → API_ENV_FILE 이 가리키는 파일 → 팀 공용 backend/api.env 순서.
+설정 값 읽기. 프로세스 환경 변수 → backend/.env → API_ENV_FILE 지정 경로 또는 로컬 backend/api.env 순서.
 먼저 읽은 값이 우선이다(override=False).
 """
 import os
