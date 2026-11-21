@@ -108,8 +108,8 @@ export function partyMatch(blocks, pattern, { sameRow = false, sameDeck = true, 
   return example ? { example, eligible } : null;
 }
 
-export function partyOptions(layout, cabinClass, size, sameDeck = true) {
-  const blocks = partyBlocks(layout, cabinClass, size);
+export function partyOptions(layout, cabinClass, size, sameDeck = true, includeDesignated = false) {
+  const blocks = partyBlocks(layout, cabinClass, size, includeDesignated);
   return PARTY_PATTERNS[size].flatMap(([pattern, label]) => {
     const match = partyMatch(blocks, pattern, { sameDeck });
     return match ? [{ key: pattern.join("+"), label, pattern, match, blocks }] : [];

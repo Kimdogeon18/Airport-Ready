@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { PARTY_PREFERENCES, partySeatMatches } from '../../../viewer/party.js'
 import { CABIN_LABELS, RESTRICTIONS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
+import { SeatSymbolLegend, SeatSymbolList } from './SeatSymbols.jsx'
 import './SeatMap.css'
 
 const facilityNames = {
@@ -17,12 +18,6 @@ const restrictionLabels = {
   restricted_seat: '이용 제한석',
   exit_row_requirements: '비상구 좌석 이용 조건 확인',
 }
-const highlights = [
-  ['none', '전체 좌석'],
-  ['window', '창가석'],
-  ['aisle', '통로석'],
-  ['exitRow', '비상구열'],
-]
 const noRecommendations = []
 
 function facilitiesByRow(facilities, rows) {
@@ -90,7 +85,7 @@ function SeatDetails({ selected, layout }) {
   )
 }
 
-function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId, onSelect }) {
+function CabinRow({ row, code, groups, seats, passengers, eligible, selectedId, onSelect }) {
   return (
     <div className="cabin-row">
       <span className="cabin-row-number">{row}</span>
@@ -104,9 +99,12 @@ function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId,
                 return <span className="cabin-seat cabin-seat-gap" data-cabin={code} key={position} aria-hidden="true" />
               }
               const passenger = passengers.get(id)
-              const emphasized = highlight !== 'none' && partySeatMatches(seat, highlight)
+              const emphasized = eligible?.has(id)
               const exit = partySeatMatches(seat, 'exitRow')
-              const label = [id, CABIN_LABELS[code], exit && '비상구열', passenger && '승객 ' + passenger + ' 추천']
+              const traits = ['legroom', 'front', 'bassinet', 'pet', 'accessible']
+                .filter((key) => partySeatMatches(seat, key)).map((key) => PARTY_PREFERENCES[key][0])
+              const label = [id, CABIN_LABELS[code], ...traits,
+                exit && '비상구열', passenger && '배치 예시: 승객 ' + passenger]
                 .filter(Boolean).join(' · ')
               return (
                 <button
@@ -122,7 +120,8 @@ function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId,
                   title={label}
                   onClick={() => onSelect({ id, cabin: code })}
                 >
-                  {letter}
+                  <span>{letter}</span>
+                  <SeatSymbolList seat={seat} />
                   {exit && <span className="cabin-seat-exit" aria-hidden="true" />}
                 </button>
               )
@@ -135,10 +134,9 @@ function CabinRow({ row, code, groups, seats, passengers, highlight, selectedId,
   )
 }
 
-export default function SeatMap({ layout, cabin, example = noRecommendations }) {
+export default function SeatMap({ layout, cabin, example = noRecommendations, eligible, candidateLabel }) {
   const map = useRef(null)
-  const [selected, setSelected] = useState(null)
-  const [highlight, setHighlight] = useState('none')
+  const [clicked, setClicked] = useState(null)
   const passengers = new Map()
   for (const block of example) {
     block.ids.forEach((id, index) => passengers.set(id, block.people[index] + 1))
@@ -146,10 +144,14 @@ export default function SeatMap({ layout, cabin, example = noRecommendations }) 
   const rows = layout.rows.filter((row) => !cabin || row[1] === cabin)
   const decks = [...new Set(rows.map((row) => row[3] ?? 1))].sort()
   const presentCabins = [...new Set(rows.map((row) => row[1]))]
+  const firstId = example[0]?.ids[0]
+  const selected = clicked?.example === example && clicked?.eligible === eligible
+    ? clicked.seat
+    : firstId ? { id: firstId, cabin: rows.find(([row]) => Number(firstId.slice(0, -1)) === row)?.[1] } : null
 
   useEffect(() => {
     const container = map.current
-    const first = container.querySelector('[data-recommended]')
+    const first = container.querySelector('[data-recommended][aria-pressed="true"]')
     if (first) {
       container.scrollTop = first.getBoundingClientRect().top
         - container.getBoundingClientRect().top + container.scrollTop - 20
@@ -161,16 +163,10 @@ export default function SeatMap({ layout, cabin, example = noRecommendations }) 
       <div className="cabin-toolbar">
         <div className="cabin-legend" aria-label="좌석도 범례">
           {presentCabins.map((code) => <span key={code} data-cabin={code}>{CABIN_LABELS[code]}</span>)}
-          {passengers.size > 0 && <span className="cabin-legend-recommended">추천 좌석</span>}
+          {eligible?.size > 0 && <span className="cabin-legend-recommended">{candidateLabel} {eligible.size}석</span>}
+          {passengers.size > 0 && <span className="cabin-legend-example">숫자 · 예시의 승객 번호</span>}
+          <SeatSymbolLegend />
         </div>
-        {passengers.size === 0 && (
-          <label className="cabin-highlight">
-            좌석 강조
-            <select value={highlight} onChange={(event) => setHighlight(event.target.value)}>
-              {highlights.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-            </select>
-          </label>
-        )}
       </div>
       <div className="cabin-viewer-content">
         <div className="cabin-scroll" ref={map} role="region" aria-label="좌석 배치도" tabIndex={0}>
@@ -191,9 +187,9 @@ export default function SeatMap({ layout, cabin, example = noRecommendations }) 
                       groups={groups}
                       seats={layout.seats}
                       passengers={passengers}
-                      highlight={highlight}
+                      eligible={eligible}
                       selectedId={selected?.id}
-                      onSelect={setSelected}
+                      onSelect={(seat) => setClicked({ seat, example, eligible })}
                     />
                     <CabinFacilities facilities={markers.after.get(row)} />
                   </Fragment>

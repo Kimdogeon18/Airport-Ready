@@ -1,3 +1,5 @@
+import { operatingFlightNumber } from './seats/seatLayouts.js'
+
 const storageKey = 'airport-ready-trip'
 const emptyTrip = { flightSearch: null, selectedFlightIndex: null, departurePlan: null }
 
@@ -28,5 +30,12 @@ export function flightKey(flight, date) {
     flight.arrival_airport,
     flight.scheduled_departure,
     flight.terminal,
+  ])
+}
+export function seatLayoutKey(flight, date) {
+  if (!flight) return null
+  return JSON.stringify([
+    flightKey(flight, date), operatingFlightNumber(flight).toUpperCase(),
+    flight.aircraft_type ?? '', flight.aircraft_registration ?? '',
   ])
 }

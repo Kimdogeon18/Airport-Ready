@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
 import SeatMap from './SeatMap.jsx'
+import SeatPatternCards from './SeatPatternCards.jsx'
 import {
   FIXED_PARTY_PREFERENCES, PARTY_PREFERENCES, matchPartyPassengers, partyBlocks,
-  partyMatch, partyOptions, partySeatMatches, recommendParty,
+  partyMatch, partyOptions, partyRowKey, partySeatMatches, recommendParty,
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
 
@@ -11,10 +12,19 @@ const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
 
 function describeOmitted(requests, alternative) {
-  return requests.flatMap((keys, index) => keys
-    .filter((key) => !alternative[index].includes(key))
-    .map((key) => '승객 ' + (index + 1) + ' ' + labelFor(key)))
-    .join(', ')
+  return describeConditions(requests.map((keys, index) => keys.filter((key) => !alternative[index].includes(key))))
+}
+
+function describeConditions(requests) {
+  return requests.flatMap((keys, index) => keys.map((key) =>
+    (requests.length > 1 ? '승객 ' + (index + 1) + ' ' : '') + labelFor(key))).join(' · ')
+}
+
+function patternRows(rows, match) {
+  const selected = new Set(match.example.map(({ row }) => row.joinKey))
+  const seats = new Set(match.example.flatMap(({ ids }) => ids))
+  return rows.filter((row) => selected.has(partyRowKey(row)))
+    .map(([number, , groups, deck = 1]) => ({ row: number, groups, seats, deck }))
 }
 
 function commonSeatDescription(seat) {
@@ -32,14 +42,31 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [splitDecks, setSplitDecks] = useState(false)
   const [recipients, setRecipients] = useState({})
   const [outcome, setOutcome] = useState(null)
-  const [alternativeIndex, setAlternativeIndex] = useState(0)
+  const [alternativeIndex, setAlternativeIndex] = useState(null)
+  const [notice, setNotice] = useState('')
+  const conditions = useRef(null)
 
-  const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
+  const location = useMemo(() => ({ sameRow, sameDeck: !splitDecks }), [sameRow, splitDecks])
+  const blocks = useMemo(() => partyBlocks(layout, cabin, size, true), [layout, cabin, size])
+  const options = useMemo(() => {
+    const rows = layout.rows.filter((row) => row[1] === cabin)
+    const ordinary = new Map(partyOptions(layout, cabin, size, !splitDecks).map((option) => [option.key, option]))
+    return partyOptions(layout, cabin, size, !splitDecks, true).map((option) => {
+      const standard = ordinary.get(option.key)
+      const ordinaryMatch = standard && (sameRow
+        ? partyMatch(standard.blocks, option.pattern, { ...location, exampleOnly: true })
+        : standard.match)
+      const structuralMatch = sameRow
+        ? partyMatch(blocks, option.pattern, { ...location, exampleOnly: true })
+        : option.match
+      const match = ordinaryMatch || structuralMatch
+      return { ...option, example: match && patternRows(rows, match), needsDesignated: Boolean(match && !ordinaryMatch) }
+    })
+  }, [layout, cabin, size, splitDecks, sameRow, blocks, location])
   const chosen = options.find(({ key }) => key === patternKey) || options[0]
   const priorities = Object.keys(recipients)
   const softPriorities = priorities.filter((key) => !FIXED_PARTY_PREFERENCES.has(key))
   const people = Array.from({ length: size }, (_, index) => index)
-  const location = { sameRow, sameDeck: !splitDecks }
   const { decks, preferences } = useMemo(() => {
     const rows = layout.rows.filter((row) => row[1] === cabin)
     const seats = rows.flatMap(([row, , groups]) => [...groups.join('')].map((letter) => layout.seats[row + letter]))
@@ -51,11 +78,30 @@ export default function SeatRecommendation({ layout, common = false }) {
       ),
     }
   }, [layout, cabin, common])
-  const splitPattern = chosen?.pattern.length > 1
-  const canUseSameRow = useMemo(
-    () => splitPattern && Boolean(partyMatch(chosen.blocks, chosen.pattern, { sameRow: true, exampleOnly: true })),
-    [chosen, splitPattern],
-  )
+  const preview = useMemo(() => {
+    if (common || !chosen?.example) return null
+    const fixed = Array.from({ length: size }, (_, person) => Object.keys(recipients)
+      .filter((key) => FIXED_PARTY_PREFERENCES.has(key) && recipients[key].includes(person)))
+    return matchPartyPassengers(layout, blocks, chosen.pattern, fixed, location)
+  }, [blocks, chosen, common, layout, location, recipients, size])
+
+  const unavailable = useMemo(() => {
+    if (!chosen?.example || !Object.keys(recipients).length) return new Set()
+    const fixed = Array.from({ length: size }, (_, person) => Object.keys(recipients)
+      .filter((key) => FIXED_PARTY_PREFERENCES.has(key) && recipients[key].includes(person)))
+    return new Set(preferences.filter((key) => {
+      const groups = recipients[key]?.length ? [recipients[key]] : fixed.map((_, person) => [person])
+      return !groups.some((group) => {
+        const requests = fixed.map((keys, person) => group.includes(person) && !keys.includes(key) ? [...keys, key] : keys)
+        return matchPartyPassengers(layout, blocks, chosen.pattern, requests, location, true)
+      })
+    }))
+  }, [blocks, chosen, layout, location, preferences, recipients, size])
+
+  function clearOutcome() {
+    setOutcome(null)
+    setNotice('')
+  }
 
   function changeGroup(setValue, value) {
     setValue(value)
@@ -63,7 +109,7 @@ export default function SeatRecommendation({ layout, common = false }) {
     setSameRow(false)
     setSplitDecks(false)
     setRecipients({})
-    setOutcome(null)
+    clearOutcome()
   }
 
   function togglePreference(key, checked) {
@@ -73,7 +119,7 @@ export default function SeatRecommendation({ layout, common = false }) {
       else delete next[key]
       return next
     })
-    setOutcome(null)
+    clearOutcome()
   }
 
   function togglePassenger(key, person, checked) {
@@ -81,7 +127,7 @@ export default function SeatRecommendation({ layout, common = false }) {
       ...previous,
       [key]: checked ? [...previous[key], person] : previous[key].filter((index) => index !== person),
     }))
-    setOutcome(null)
+    clearOutcome()
   }
 
   function movePriorityUp(key) {
@@ -92,27 +138,33 @@ export default function SeatRecommendation({ layout, common = false }) {
     reordered[index] = previousKey
     reordered[previousIndex] = key
     setRecipients(Object.fromEntries(reordered.map((item) => [item, recipients[item]])))
-    setOutcome(null)
+    clearOutcome()
   }
 
   function submit(event) {
     event.preventDefault()
+    if (!chosen?.example) return
     const requests = people.map((person) => priorities.filter((key) => recipients[key].includes(person)))
-    const blocks = partyBlocks(layout, cabin, size, true)
     const recommendation = recommendParty(layout, blocks, chosen.pattern, priorities, requests, location)
+    setNotice('')
     setOutcome({ ...recommendation, requests })
-    setAlternativeIndex(0)
+    setAlternativeIndex(recommendation.alternatives.length === 1 ? 0 : null)
   }
 
   function acceptAlternative() {
     const alternative = outcome.alternatives[alternativeIndex]
-    const blocks = partyBlocks(layout, cabin, size, true)
     const result = matchPartyPassengers(layout, blocks, chosen.pattern, alternative, location)
     setOutcome({
       result,
       alternatives: [],
       omitted: describeOmitted(outcome.requests, alternative),
     })
+  }
+
+  function revisitConditions() {
+    clearOutcome()
+    setNotice('조건을 바꾼 뒤 다시 추천을 받아보세요.')
+    conditions.current?.querySelector('input:checked')?.focus()
   }
 
   return (
@@ -134,22 +186,16 @@ export default function SeatRecommendation({ layout, common = false }) {
         </div>
 
         {size > 1 && options.length > 0 && (
-          <label>
-            일행 배치
-            <select value={chosen.key} onChange={(event) => {
-              setPatternKey(event.target.value)
-              setSameRow(false)
-              setOutcome(null)
-            }}>
-              {options.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
+          <SeatPatternCards options={options} chosen={chosen.key} common={common} onSelect={(key) => {
+            setPatternKey(key)
+            clearOutcome()
+          }} />
         )}
-        {splitPattern && canUseSameRow && (
+        {size > 1 && chosen && (
           <label className="option">
             <input type="checkbox" checked={sameRow} onChange={(event) => {
               setSameRow(event.target.checked)
-              setOutcome(null)
+              clearOutcome()
             }} />
             모두 같은 열에 앉기
           </label>
@@ -158,17 +204,19 @@ export default function SeatRecommendation({ layout, common = false }) {
           <label className="option">
             <input type="checkbox" checked={splitDecks} onChange={(event) => {
               setSplitDecks(event.target.checked)
-              setSameRow(false)
-              setOutcome(null)
+              clearOutcome()
             }} />
             다른 층에 나눠 앉아도 괜찮아요
           </label>
         )}
         {!chosen && <p className="field-help">이 등급에서 가능한 일행 배치를 찾지 못했어요.</p>}
+        {chosen && !chosen.example && (
+          <p role="status" className="field-help">이 배치는 한 열에 놓을 수 없어요. 다른 배치를 고르거나 같은 열 조건을 해제해 주세요.</p>
+        )}
 
         {chosen && (
           <>
-            <fieldset className="seat-conditions">
+            <fieldset className="seat-conditions" ref={conditions}>
               <legend>원하는 좌석 조건</legend>
               <div className="seat-condition-options">
                 {preferences.map((key) => (
@@ -176,13 +224,14 @@ export default function SeatRecommendation({ layout, common = false }) {
                     <input type="checkbox" checked={Object.hasOwn(recipients, key)}
                       onChange={(event) => togglePreference(key, event.target.checked)} />
                     {labelFor(key)}
+                    {unavailable.has(key) && <small className="seat-preference-warning">현재 배치에서 충족 어려움</small>}
                   </label>
                 ))}
               </div>
             </fieldset>
             {size > 1 && priorities.map((key) => (
               <fieldset className="seat-conditions" key={key}>
-                <legend>{labelFor(key)}을 원하는 승객</legend>
+                <legend>{labelFor(key)} · 해당 승객</legend>
                 <div className="seat-condition-options">
                   {people.map((person) => (
                     <label className="option" key={person}>
@@ -213,10 +262,14 @@ export default function SeatRecommendation({ layout, common = false }) {
             {priorities.some((key) => !recipients[key].length) && (
               <p className="field-help">선택한 조건마다 해당하는 승객을 골라 주세요.</p>
             )}
+            {notice && <p className="field-help" role="status">{notice}</p>}
             <div className="actions">
-              <button className="button" disabled={priorities.some((key) => !recipients[key].length)}>
-                추천 조합 보기
+              <button className="button" disabled={!chosen.example || priorities.some((key) => !recipients[key].length)}>
+                {priorities.length ? '추천 조합 보기' : '이대로 볼래요'}
               </button>
+              {outcome?.result && (
+                <button className="button secondary" type="button" onClick={clearOutcome}>배치 후보 다시 보기</button>
+              )}
             </div>
           </>
         )}
@@ -226,7 +279,7 @@ export default function SeatRecommendation({ layout, common = false }) {
         <section className="seat-recommendation-result" aria-label="좌석 추천 결과">
           {outcome.result ? (
             <>
-              <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : '추천 배치'}</h3>
+              <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : '추천 배치 예시'}</h3>
               {outcome.omitted && <p className="field-help">이번 조합에서 빠진 조건 · {outcome.omitted}</p>}
               <ul className="seat-recommendation-rows">
                 {outcome.result.example.map((block) => (
@@ -245,28 +298,44 @@ export default function SeatRecommendation({ layout, common = false }) {
               <p className="field-help">{common
                 ? '후보 배치 모두에서 가능한 조합이에요. 좌석 번호와 예약 가능 여부는 항공사 좌석표에서 확인하세요.'
                 : '좌석도 기준 추천이에요. 실제 좌석 선택 가능 여부는 항공사에서 확인하세요.'}</p>
-              {!common && <SeatMap layout={layout} cabin={cabin} example={outcome.result.example} />}
             </>
           ) : outcome.alternatives.length ? (
             <>
               <h3 aria-live="polite">모든 조건을 만족하는 조합을 찾지 못했어요</h3>
               <fieldset className="seat-conditions">
-                <legend>어떤 조건을 빼고 찾아볼까요?</legend>
+                <legend>우선순위를 반영한 대안을 볼까요?</legend>
                 {outcome.alternatives.map((alternative, index) => (
-                  <label className="option" key={index}>
-                    <input type="radio" name="seat-alternative" checked={index === alternativeIndex}
-                      onChange={() => setAlternativeIndex(index)} />
-                    {describeOmitted(outcome.requests, alternative)} 제외
-                  </label>
+                  <div className="seat-alternative" key={index}>
+                    {outcome.alternatives.length > 1 ? (
+                      <label className="option">
+                        <input type="radio" name="seat-alternative" checked={index === alternativeIndex}
+                          onChange={() => setAlternativeIndex(index)} />
+                        <span>충족 · {describeConditions(alternative)}<br />양보 · {describeOmitted(outcome.requests, alternative)}</span>
+                      </label>
+                    ) : <p>충족 · {describeConditions(alternative)}<br />양보 · {describeOmitted(outcome.requests, alternative)}</p>}
+                  </div>
                 ))}
               </fieldset>
               <div className="actions">
-                <button className="button" type="button" onClick={acceptAlternative}>이 대안으로 보기</button>
+                <button className="button" type="button" onClick={acceptAlternative} disabled={alternativeIndex === null}>예, 대안 보기</button>
+                <button className="button secondary" type="button" onClick={revisitConditions}>아니요, 조건 다시 고르기</button>
               </div>
             </>
           ) : (
-            <p role="status">조건에 맞는 조합이 없어요. 일행 배치나 좌석 조건을 바꿔 보세요.</p>
+            <>
+              <p role="status">조건에 맞는 조합이 없어요. 일행 배치나 좌석 조건을 바꿔 보세요.</p>
+              <button className="button secondary" type="button" onClick={revisitConditions}>조건 다시 고르기</button>
+            </>
           )}
+        </section>
+      )}
+      {!common && cabin && (
+        <section className="seat-recommendation-result" aria-label="항공기 좌석도">
+          <h3>좌석 배치도</h3>
+          <SeatMap key={cabin} layout={layout} cabin={cabin}
+            eligible={outcome ? outcome.result?.eligible : preview?.eligible}
+            example={outcome?.result?.example}
+            candidateLabel={outcome?.result ? '추천 후보' : '배치 후보'} />
         </section>
       )}
     </Panel>

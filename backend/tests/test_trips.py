@@ -2,7 +2,7 @@
 from datetime import date, datetime, timedelta
 
 from app.auth import service
-from app.models import Airport, NotificationSetting
+from app.models import Airport, NotificationSetting, SeatLayout
 from app.notify import dispatcher, senders
 
 
@@ -44,6 +44,30 @@ def test_other_user_cannot_see_or_delete(client):
     login(client, "other-user")
     assert client.get("/api/trips").json() == []
     assert client.delete(f"/api/trips/{tid}").status_code == 404
+
+
+def test_saved_trip_layout_can_return_to_common_mode(client):
+    with client.db() as db:
+        db.add_all([
+            SeatLayout(airline_code="KE", aircraft_type="A380-800", layout_version="800-407"),
+            SeatLayout(airline_code="KE", aircraft_type="A380-800", layout_version="800-495"),
+        ])
+        db.commit()
+    login(client)
+    payload = {**flight_payload(), "aircraft_type": "388", "flight_number": "AA081", "operating_flight": "KE081"}
+    saved = client.post("/api/trips", json=payload)
+    assert saved.status_code == 201
+    trip = saved.json()
+    assert trip["flight_number"] == "AA081" and trip["airline_code"] == "KE"
+    assert trip["layout"]["reason"] == "multiple_layouts"
+    path = f"/api/trips/{trip['trip_id']}"
+    candidate = trip["layout"]["candidates"][0]
+    assert candidate["airline_code"] == "KE"
+    chosen = client.put(path + "/layout", json={"layout_id": candidate["layout_id"]})
+    assert chosen.status_code == 200 and chosen.json()["layout_id"] == candidate["layout_id"]
+    cleared = client.put(path + "/layout", json={"layout_id": None})
+    assert cleared.status_code == 200 and cleared.json()["layout_id"] is None
+    assert client.get(path + "/layouts").json()["selected_layout_id"] is None
 
 
 def test_saved_trip_is_reused_when_reserving_an_alert(client):

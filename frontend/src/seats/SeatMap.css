@@ -29,8 +29,11 @@
   background: #fff;
 }
 .cabin-legend .cabin-legend-recommended::before { border-color: var(--seat-sign); background: var(--seat-sign); }
-.cabin-toolbar label.cabin-highlight { display: flex; align-items: center; gap: 8px; margin: 0; }
-.cabin-highlight select { min-width: 102px; }
+.cabin-legend .cabin-legend-example::before { border-color: var(--accent); background: var(--accent); }
+.cabin-legend .cabin-legend-icon::before { display: none; }
+.cabin-legend .seat-symbol { width: 14px; height: 14px; color: var(--accent); }
+.seat-symbol { fill: currentColor; }
+.seat-symbol-line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .cabin-viewer-content {
   display: grid;
@@ -84,7 +87,7 @@
   display: grid;
   place-items: center;
   width: clamp(23px, 3.5vw, 28px);
-  height: 28px;
+  height: 32px;
   padding: 0;
   border: 2px solid var(--seat-border);
   border-radius: 6px 6px 4px 4px;
@@ -93,6 +96,9 @@
   font-size: 11px;
   font-weight: 700;
 }
+.cabin-seat:has(.cabin-seat-symbols) { grid-template-rows: auto min-content; align-content: center; line-height: 1; }
+.cabin-seat-symbols { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: 100%; }
+.cabin-seat-symbols .seat-symbol { width: 8px; height: 8px; }
 .cabin-seat-gap { visibility: hidden; }
 .cabin-seat:not(.cabin-seat-gap):hover { background: #e8f2ff; }
 .cabin-seat[data-emphasized], .cabin-seat[data-recommended] {
@@ -100,6 +106,7 @@
   background: var(--seat-sign);
   color: var(--seat-sign-ink);
 }
+.cabin-seat[data-recommended] { box-shadow: inset 0 0 0 1px var(--accent); }
 .cabin-seat[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
 .cabin-seat-exit {
   position: absolute;
@@ -113,8 +120,13 @@
 .cabin-seat[data-recommended]::after {
   content: attr(data-recommended);
   position: absolute;
-  left: 1px;
+  left: 0;
   top: 0;
+  min-width: 8px;
+  padding: 0 1px;
+  border-radius: 3px 0 3px 0;
+  background: var(--accent);
+  color: white;
   font-size: 8px;
 }
 

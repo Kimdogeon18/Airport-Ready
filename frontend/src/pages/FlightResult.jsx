@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import Panel from '../components/Panel.jsx'
 import SaveTripButton from '../alerts/SaveTripButton.jsx'
+import FlightLayoutPicker from '../seats/FlightLayoutPicker.jsx'
+import { layoutsForFlight, loadSeatLayouts } from '../seats/seatLayouts.js'
 import './FlightResult.css'
 
 const sources = {
@@ -8,7 +11,11 @@ const sources = {
   schedule: '정기 운항 스케줄',
 }
 
-function FlightDetails({ flight, searchedNumber, departureDate, onSelect }) {
+function FlightDetails({ flight, searchedNumber, departureDate, onSelect, layouts, layoutControls }) {
+  const [saving, setSaving] = useState(false)
+  const flightLayouts = layouts && flight.aircraft_type
+    ? layoutsForFlight(layouts, flight, layoutControls.selection)
+    : null
   const details = [
     ['운항 정보 표기', flight.flight_number !== searchedNumber ? flight.flight_number : null],
     ['예정 출발', flight.scheduled_departure],
@@ -41,15 +48,22 @@ function FlightDetails({ flight, searchedNumber, departureDate, onSelect }) {
         </dl>
       )}
       {flight.source === 'schedule' && <p className="field-help">스케줄 기준이에요. 변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
+      <FlightLayoutPicker flightLayouts={flightLayouts} onSelect={layoutControls.onSelect} disabled={saving} />
       <div className="actions">
         {onSelect && <button className="button" type="button" onClick={onSelect}>이 항공편 선택</button>}
-        <SaveTripButton flight={flight} departureDate={departureDate} />
+        <SaveTripButton flight={flight} departureDate={departureDate}
+          onSaved={layoutControls.onSaved} onSaving={setSaving} />
       </div>
     </article>
   )
 }
 
-export default function FlightResult({ search, onSelect }) {
+export default function FlightResult({ search, onSelect, layoutControls }) {
+  const [layouts, setLayouts] = useState(null)
+  const hasAircraft = Boolean(search?.flights.some((flight) => flight.aircraft_type))
+  useEffect(() => {
+    if (hasAircraft) loadSeatLayouts().then(setLayouts).catch(() => {})
+  }, [hasAircraft])
   if (!search || search.flights.length === 0) {
     return (
       <Panel title={search ? '조건에 맞는 항공편을 찾지 못했어요' : '조회한 항공편이 없어요'}>
@@ -70,6 +84,8 @@ export default function FlightResult({ search, onSelect }) {
             flight={flight}
             searchedNumber={search.flightNumber}
             departureDate={search.departure_date}
+            layouts={layouts}
+            layoutControls={layoutControls(flight)}
             onSelect={search.flights.length > 1 ? () => onSelect(index) : undefined}
           />
         ))}

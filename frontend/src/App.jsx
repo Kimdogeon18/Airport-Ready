@@ -15,7 +15,9 @@ import AirportGuide from './pages/AirportGuide.jsx'
 import AirportFacility from './pages/AirportFacility.jsx'
 import { airportSections } from './pages/airportSections.js'
 import Login from './pages/Login.jsx'
-import { flightKey, readTrip, writeTrip } from './tripSession.js'
+import { api } from './alerts/api.js'
+import { layoutMatches } from './seats/seatLayouts.js'
+import { flightKey, readTrip, seatLayoutKey, writeTrip } from './tripSession.js'
 import './App.css'
 
 const pages = {
@@ -42,7 +44,9 @@ export default function App() {
   const { user } = useAuth()
   const [page, setPage] = useState(readPage)
   const [trip, setTrip] = useState(readTrip)
-  const { flightSearch, selectedFlightIndex, departurePlan } = trip
+  const { flightSearch, selectedFlightIndex, departurePlan, seatLayoutChoices = {} } = trip
+  const [savedLayoutTrips, setSavedLayoutTrips] = useState({})
+  const pendingLayouts = useRef(new Set())
   const main = useRef(null)
   const previousPage = useRef(page)
 
@@ -95,6 +99,63 @@ export default function App() {
     })
   }
 
+  function chooseSeatLayout(key, layout) {
+    setTrip((previous) => ({
+      ...previous,
+      seatLayoutChoices: { ...previous.seatLayoutChoices, [key]: layout },
+    }))
+  }
+
+  async function persistSeatLayout(saved, layout) {
+    if (saved.layout.reason !== 'multiple_layouts') return
+    const candidate = layout && saved.layout.candidates.find((entry) => layoutMatches(entry, layout))
+    if (layout && !candidate) throw new Error('저장된 항공편에서 이 배치를 확인할 수 없어요.')
+    const layoutId = candidate?.layout_id ?? null
+    if (layoutId !== saved.layout_id) {
+      await api('/api/trips/' + saved.trip_id + '/layout', { method: 'PUT', body: { layout_id: layoutId } })
+    }
+    return { ...saved, layout_id: layoutId }
+  }
+
+  function layoutControls(flight) {
+    const key = seatLayoutKey(flight, flightSearch?.departure_date)
+    const selection = seatLayoutChoices[key]
+    const entry = savedLayoutTrips[key]
+    const saved = entry?.user === user ? entry?.flight : null
+
+    function remember(savedFlight) {
+      setSavedLayoutTrips((previous) => ({ ...previous, [key]: { user, flight: savedFlight } }))
+    }
+
+    return {
+      selection,
+      async onSelect(layout) {
+        if (pendingLayouts.current.has(key)) return
+        pendingLayouts.current.add(key)
+        try {
+          if (saved) {
+            const updated = await persistSeatLayout(saved, layout)
+            if (updated) remember(updated)
+          }
+          chooseSeatLayout(key, layout)
+        } finally {
+          pendingLayouts.current.delete(key)
+        }
+      },
+      async onSaved(savedFlight) {
+        if (selection !== undefined) {
+          remember(await persistSeatLayout(savedFlight, selection) || savedFlight)
+        } else {
+          remember(savedFlight)
+          if (savedFlight.layout.reason === 'multiple_layouts') {
+            const candidate = savedFlight.layout.candidates.find((entry) => entry.layout_id === savedFlight.layout_id)
+            if (candidate) chooseSeatLayout(key, candidate)
+          }
+        }
+      },
+    }
+  }
+
   function saveDeparturePlan(plan) {
     setTrip((previous) => ({
       ...previous,
@@ -104,8 +165,8 @@ export default function App() {
 
   const pageProps = {
     flight: { onResult: saveFlightSearch },
-    result: { onSelect: selectFlight },
-    seats: { onFlightUpdate: updateSelectedFlight },
+    result: { onSelect: selectFlight, layoutControls },
+    seats: { onFlightUpdate: updateSelectedFlight, layoutControls: layoutControls(selectedFlight) },
     departure: { onCalculated: saveDeparturePlan },
     alerts: { recommendedLeaveAt },
   }

@@ -50,7 +50,8 @@ def aircraft_types(raw: str | None) -> tuple[str, ...]:
 
 
 def _brief(l: SeatLayout) -> dict:
-    return {"layout_id": l.layout_id, "aircraft_type": l.aircraft_type, "layout_version": l.layout_version,
+    return {"layout_id": l.layout_id, "airline_code": l.airline_code,
+            "aircraft_type": l.aircraft_type, "layout_version": l.layout_version,
             "display_name": l.display_name}
 
 

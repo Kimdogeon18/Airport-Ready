@@ -34,6 +34,7 @@ router = APIRouter(prefix="/api/trips", tags=["trips"])
 
 class TripIn(BaseModel):
     flight_number: str = Field(max_length=10)
+    operating_flight: str | None = Field(default=None, max_length=10)
     departure_date: date
     scheduled_departure: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     departure_airport: str | None = Field(default=None, max_length=3)
@@ -122,7 +123,7 @@ def save_trip(body: TripIn, user: User = Depends(current_user), db: Session = De
         "departure_at": _to_utc(db, body.departure_date, body.scheduled_departure, dep),
         "departure_airport_code": dep,
         "arrival_airport_code": arr,
-        "airline_code": number[:2],
+        "airline_code": (flight_key(body.operating_flight or "") or number)[:2],
         "aircraft_type": body.aircraft_type, "terminal": body.terminal, "gate": body.gate,
         "flight_status": body.status,
         "aircraft_registration": (body.aircraft_registration or "").replace("-", "").strip().upper() or None,
@@ -154,7 +155,7 @@ def _my_trip(db: Session, user: User, trip_id: int) -> Trip:
 
 
 class LayoutChoice(BaseModel):
-    layout_id: int
+    layout_id: int | None
 
 
 @router.get("/{trip_id}/layouts")
@@ -170,7 +171,9 @@ def trip_layouts(trip_id: int, user: User = Depends(current_user), db: Session =
 def choose_layout(trip_id: int, body: LayoutChoice, user: User = Depends(current_user), db: Session = Depends(get_db)):
     trip = _my_trip(db, user, trip_id)
     found = candidate_layouts(db, trip.airline_code, trip.aircraft_type, trip.aircraft_registration)
-    if body.layout_id not in {c["layout_id"] for c in found["candidates"]}:
+    if body.layout_id is None and found["confirmed"]:
+        raise HTTPException(409, "이미 확인된 좌석 배치예요")
+    if body.layout_id is not None and body.layout_id not in {c["layout_id"] for c in found["candidates"]}:
         raise HTTPException(409, "이 항공편 기종의 좌석 배치 후보가 아니에요")
     trip.layout_id = body.layout_id
     db.commit()

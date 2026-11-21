@@ -49,17 +49,24 @@ function commonSeatLayout(choices) {
   return { id: choices.map(({ id }) => id).join('|'), rows, seats }
 }
 
-export function layoutsForFlight(layouts, flight) {
+export function operatingFlightNumber(flight) {
   const operatingNumber = String(flight.operating_flight ?? '').replace(/\s+/g, '').toUpperCase()
-  const flightNumber = /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(operatingNumber) ? operatingNumber : flight.flight_number
-  const airlineCode = flightNumber.trim().slice(0, 2).toUpperCase()
+  return /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(operatingNumber) ? operatingNumber : flight.flight_number
+}
+
+export function layoutMatches(layout, reference) {
+  return layout.airline_code === reference.airline_code
+    && layout.aircraft_type === reference.aircraft_type
+    && layout.layout_version === reference.layout_version
+}
+
+export function layoutsForFlight(layouts, flight, selectedLayout = null) {
+  const airlineCode = operatingFlightNumber(flight).trim().slice(0, 2).toUpperCase()
   const aircraft = String(flight.aircraft_type ?? '').trim().toUpperCase()
   const verified = flight.verified_seat_layout
   const carrierLayouts = layouts.filter(({ layout }) => layout.airline_code === airlineCode)
   const registered = flight.aircraft_registration && verified && carrierLayouts.find(({ layout }) =>
-    layout.airline_code === verified.airline_code
-    && layout.aircraft_type === verified.aircraft_type
-    && layout.layout_version === verified.layout_version,
+    layoutMatches(layout, verified),
   )
   if (registered) return { airlineCode, basis: 'registration', layout: registered, publishedLayouts: [registered] }
   const types = [aircraftAliases[aircraft] || aircraft].flat().map((type) => type.toUpperCase())
@@ -69,6 +76,8 @@ export function layoutsForFlight(layouts, flight) {
   if (aircraft && choices.length === 1) {
     return { airlineCode, basis: 'aircraft', layout: choices[0], publishedLayouts: choices }
   }
+  const selected = selectedLayout && choices.find(({ layout }) => layoutMatches(layout, selectedLayout))
+  if (selected) return { airlineCode, basis: 'selected', layout: selected, publishedLayouts: choices }
   if (aircraft && choices.length > 1) {
     return { airlineCode, basis: 'common', layout: commonSeatLayout(choices), publishedLayouts: choices }
   }
