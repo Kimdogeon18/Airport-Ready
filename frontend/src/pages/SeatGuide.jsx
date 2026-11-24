@@ -9,7 +9,6 @@ import './SeatGuide.css'
 
 const bookingLinks = {
   KE: 'https://www.koreanair.com/reservation/list',
-  OZ: 'https://flyasiana.com/C/KR/KO/index.do',
   TW: 'https://www.trinityairways.com/app/main',
   YP: 'https://www.airpremia.com/a/ko/booking/my-trip',
 }
@@ -111,9 +110,6 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const bookingUrl = bookingLinks[airlineCode]
   const operatingFlight = flight.operating_flight?.replace(/\s+/g, '')
   const isCodeshare = operatingFlight && flightNumberKey(operatingFlight) !== flightNumberKey(flight.flight_number)
-  const asianaA330Guide = airlineCode === 'OZ' && ['333', 'A333', 'A330-300'].includes(flight.aircraft_type?.trim().toUpperCase())
-    ? 'https://flyasiana.com/C/KR/KO/contents/a330-300'
-    : null
   const ticket = search?.ticket
   const common = basis === 'common'
   const assignedSeat = ticket?.seat && layout && !common ? layout.seats[ticket.seat] : undefined
@@ -128,7 +124,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
             <p className="field-help">
               {[search?.departure_date, flight.scheduled_departure, flight.airline].filter(Boolean).join(' · ')}
             </p>
-            {isCodeshare && <p className="field-help">실제 운항편 {operatingFlight}{airlineCode === 'OZ' && ' · 아시아나항공'}</p>}
+            {isCodeshare && <p className="field-help">실제 운항편 {operatingFlight}</p>}
             {flight.aircraft_registration && <p className="field-help">기체 등록번호 {flight.aircraft_registration}</p>}
           </div>
           <a className="button secondary" href="#result">항공편 정보 보기</a>
@@ -152,12 +148,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
           )}
           {(!layout || common) && bookingUrl && (
             <a className="button secondary" href={bookingUrl} target="_blank" rel="noopener noreferrer">
-              {airlineCode === 'OZ' ? '아시아나 예약 조회' : '항공사 좌석표 확인'}
-            </a>
-          )}
-          {!layout && asianaA330Guide && (
-            <a className="button secondary" href={asianaA330Guide} target="_blank" rel="noopener noreferrer">
-              아시아나 A330-300 좌석표
+              항공사 좌석표 확인
             </a>
           )}
           <button className="button secondary" type="button" disabled={refreshing} onClick={() => void refreshFlight()}>
