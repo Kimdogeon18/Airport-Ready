@@ -4,32 +4,47 @@ import SeatMap from './SeatMap.jsx'
 
 const cabinOrder = ['Y', 'V', 'C', 'F']
 
-export default function PublishedSeatMap({ layouts, aircraftKnown, bookingUrl, selectedLayoutId, onUseLayout }) {
-  const [layoutId, setLayoutId] = useState(selectedLayoutId || layouts[0].id)
+export function CommonSeatMap({ layout }) {
+  const patterns = new Map()
+  for (const [, cabin, groups] of layout.rows) {
+    const shape = groups.map((group) => group.replace(/[A-Z]/g, 'x'))
+    patterns.set(`${cabin}:${shape.join('/')}`, { cabin, shape })
+  }
+
+  return (
+    <>
+      <h3>공통 좌석 배열</h3>
+      <ul className="common-seat-patterns">
+        {[...patterns].map(([key, { cabin, shape }]) => (
+          <li key={key}>
+            <strong>{CABIN_LABELS[cabin]} · {shape.map((group) => group.replaceAll('.', '').length).filter(Boolean).join('–')}</strong>
+            <span className="seat-pattern-row" aria-hidden="true">
+              {shape.map((group, index) => (
+                <span className="seat-pattern-group" key={index}>
+                  {[...group].map((position, seatIndex) => (
+                    <span className="seat-pattern-seat" data-gap={position === '.' || undefined} key={seatIndex} />
+                  ))}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="field-help seat-preview-note">실제 좌석 번호와 예약 가능 여부는 항공사 예약 내역에서 확인하세요.</p>
+    </>
+  )
+}
+
+export default function PublishedSeatMap({ layout, bookingUrl }) {
   const [cabin, setCabin] = useState('')
-  const layout = layouts.find(({ id }) => id === layoutId) || layouts[0]
   const availableCabins = cabinOrder.filter((code) => layout.rows.some((row) => row[1] === code))
   const activeCabin = availableCabins.includes(cabin) ? cabin : ''
 
   return (
     <>
       <h3>{layout.airline} 좌석표</h3>
-      {layouts.length > 1 && (
-        <p className="field-help">
-          {aircraftKnown
-            ? '운항 정보만으로 좌석 배치를 확정하기 어려워요. 후보 배치도를 비교할 수 있어요.'
-            : '운항 정보에 기종이 아직 없어요. 항공사가 공개한 기종별 좌석표를 비교할 수 있어요.'}
-        </p>
-      )}
       <div className="seat-preview-controls">
-        {layouts.length > 1 ? (
-          <label>
-            둘러볼 좌석표
-            <select value={layout.id} onChange={(event) => setLayoutId(event.target.value)}>
-              {layouts.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-            </select>
-          </label>
-        ) : <strong>{layout.title}</strong>}
+        <strong>{layout.title}</strong>
         {availableCabins.length > 1 && (
           <label>
             배치도 좌석 등급
@@ -40,12 +55,6 @@ export default function PublishedSeatMap({ layouts, aircraftKnown, bookingUrl, s
           </label>
         )}
       </div>
-      {onUseLayout && (
-        <div className="actions seat-preview-actions">
-          <button className="button" type="button" onClick={() => onUseLayout(layout.id)}>이 배치로 추천받기</button>
-          <span className="field-help">예약 화면의 좌석표와 일치하는지 확인해 주세요.</span>
-        </div>
-      )}
       <SeatMap key={layout.id + ':' + activeCabin} layout={layout} cabin={activeCabin} />
       <p className="field-help seat-preview-note">
         예약 가능한 좌석은 항공사의 예약 내역에서 확인하세요.

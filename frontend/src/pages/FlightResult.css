@@ -96,7 +96,6 @@
 .flight-result-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .flight-result-footer .actions { margin-top: 0; }
 .flight-result-source { display: grid; gap: 3px; color: var(--muted); font-size: 13px; }
-.flight-result-layout { display: grid; gap: 5px; flex: 0 1 300px; min-width: 0; }
 
 @media (max-width: 680px) {
   .flight-ticket { grid-template-columns: minmax(0, 1fr); }
@@ -112,5 +111,4 @@
   .flight-ticket-boarding .flight-ticket-number, .flight-ticket-boarding .flight-ticket-counter { grid-column: auto; }
   .flight-ticket-boarding .flight-ticket-number dd { font-size: 20px; }
   .flight-result-footer .actions, .flight-result-footer .actions .button { width: 100%; }
-  .flight-result-layout { flex-basis: 100%; }
 }

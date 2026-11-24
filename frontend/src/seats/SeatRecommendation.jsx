@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
 import SeatMap from './SeatMap.jsx'
-import SeatPatternCards from './SeatPatternCards.jsx'
+import SeatPatternCards, { SeatPatternPreview } from './SeatPatternCards.jsx'
 import {
   FIXED_PARTY_PREFERENCES, PARTY_PREFERENCES, matchPartyPassengers, partyBlocks,
   partyMatch, partyOptions, partySeatMatches, recommendParty,
@@ -254,6 +254,12 @@ export default function SeatRecommendation({ layout, common = false }) {
             <>
               <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : '추천 배치'}</h3>
               {outcome.kept && <AlternativeConditions requests={outcome.requests} kept={outcome.kept} />}
+              {common && (
+                <figure className="seat-result-diagram">
+                  <figcaption>추천 좌석 배치 · 숫자는 승객 순서예요</figcaption>
+                  <SeatPatternPreview layout={layout} match={outcome.result} common showPassengers />
+                </figure>
+              )}
               <ul className="seat-recommendation-rows">
                 {outcome.result.example.map((block) => (
                   <li key={block.ids.join('-')}>

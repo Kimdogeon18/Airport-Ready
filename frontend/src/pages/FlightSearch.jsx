@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ClearableInput from '../components/ClearableInput.jsx'
 import Panel from '../components/Panel.jsx'
-import { fetchFlights } from '../flightApi.js'
+import { fetchFlights, flightNumberKey } from '../flightApi.js'
 import './FlightSearch.css'
 
 const methods = [
@@ -14,6 +14,7 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
   const [number, setNumber] = useState('')
   const [date, setDate] = useState('')
   const [reading, setReading] = useState(false)
+  const [ticketDetails, setTicketDetails] = useState(null)
   const [ticketNotice, setTicketNotice] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -25,6 +26,7 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
     setNumber('')
     setDate('')
     setError('')
+    setTicketDetails(null)
     setTicketNotice('')
     if (!ticket) return
     setReading(true)
@@ -35,6 +37,7 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
         return
       }
       const details = await readTicket(ticket)
+      setTicketDetails(details)
       setNumber(details.number)
       setDate(details.date)
       const message = details.number && details.date
@@ -80,7 +83,13 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
           : '항공편 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
         return
       }
-      onResult({ ...lookup.data, flightNumber })
+      const ticketMatches = method === 'ticket' && lookup.data.flights.length === 1 && ticketDetails?.date === departureDate
+        && flightNumberKey(flightNumber) === flightNumberKey(ticketDetails.number)
+      onResult({
+        ...lookup.data,
+        flightNumber,
+        ticket: method === 'ticket' ? { seat: ticketMatches ? ticketDetails.seat : '' } : undefined,
+      })
       window.location.hash = 'result'
     } catch (error) {
       if (error.name !== 'AbortError') setError('항공편 조회 서버에 연결하지 못했어요.')
@@ -123,8 +132,10 @@ export default function FlightSearch({ title = '조회 정보', onResult }) {
                 </label>
                 <p className="field-help" id="ticket-file-help">이미지 또는 PDF · 최대 15MB · 파일은 브라우저에서 처리돼요.</p>
                 <p className="field-help" role="status">{reading
-                  ? '항공권에서 항공편명과 출발일을 읽는 중이에요.'
-                  : ticketNotice || '파일을 선택하면 항공편명과 출발일을 자동으로 읽어요.'}</p>
+                  ? '항공권에서 항공편명, 출발일, 좌석 번호를 읽는 중이에요.'
+                  : ticketNotice || '파일을 선택하면 항공편명, 출발일, 좌석 번호를 자동으로 읽어요.'}
+                  {ticketDetails?.seat && <> 항공권에서 읽은 좌석 · <strong>{ticketDetails.seat}</strong></>}
+                </p>
               </div>
             </div>
             <div>

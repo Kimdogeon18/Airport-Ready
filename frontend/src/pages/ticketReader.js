@@ -3,6 +3,7 @@ import ocrWorker from 'tesseract.js/dist/worker.min.js?url'
 import ocrCore from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
 import englishModel from '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url'
 import koreanModel from '@tesseract.js-data/kor/4.0.0_best_int/kor.traineddata.gz?url'
+import { flightNumberKey } from '../flightApi.js'
 
 const months = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ')
 export const MAX_TICKET_BYTES = 15 * 1024 * 1024
@@ -16,7 +17,7 @@ function unique(values) {
 function uniqueFlight(numbers) {
   const byFlight = new Map()
   for (const number of numbers) {
-    const key = number.replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1')
+    const key = flightNumberKey(number)
     if (!byFlight.has(key)) byFlight.set(key, number)
   }
   return unique([...byFlight.values()])
@@ -58,6 +59,13 @@ function labeledValues(lines, label) {
   })
 }
 
+function seatIn(lines) {
+  const label = /(?:좌석(?:[ \t]*번호)?|\bSEAT\b(?:[ \t]+(?:NO\b\.?|NUMBER\b))?)[ \t:#-]*(?:\n[ \t]*)?([0-9]{1,3})[ \t]*([A-Z])\b/gu
+  return unique([...lines.join('\n').matchAll(label)].flatMap(([, row, letter]) =>
+    Number(row) > 0 ? [Number(row) + letter] : [],
+  ))
+}
+
 export function ticketDetails(text) {
   const lines = text.normalize('NFKC').toUpperCase().split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   const flightLabel = /항공편명|편명|\bFLIGHT\b(?!\s+(?:DURATION|TIME|DATE|STATUS|CLASS)\b)(?:\s*(?:NO\.?|NUMBER))?/u
@@ -76,6 +84,7 @@ export function ticketDetails(text) {
   return {
     number: uniqueFlight(labeledFlights.length ? labeledFlights : candidates),
     date: unique(labeledDates.length ? labeledDates : lines.filter(line => !otherDate.test(line)).flatMap(datesIn)),
+    seat: seatIn(lines),
   }
 }
 
@@ -111,14 +120,17 @@ export async function readTicket(file) {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })
     const { data } = await worker.recognize(image)
     const details = ticketDetails(data.text)
-    if (details.number && details.date) return data.text
+    if (details.number && details.date && details.seat) return data.text
 
     // Sparse mode can recover a flight code in a separate itinerary column.
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
-    const sparse = await worker.recognize(image)
-    const combined = data.text + '\n' + sparse.data.text
-    const combinedDetails = ticketDetails(combined)
-    if (combinedDetails.number && combinedDetails.date) return combined
+    let combined = data.text
+    if (!details.number || !details.date) {
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
+      const sparse = await worker.recognize(image)
+      combined += '\n' + sparse.data.text
+      const combinedDetails = ticketDetails(combined)
+      if (combinedDetails.number && combinedDetails.date && combinedDetails.seat) return combined
+    }
 
     await worker.reinitialize('eng+kor')
     await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO })

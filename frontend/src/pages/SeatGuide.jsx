@@ -1,23 +1,35 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
-import { fetchFlights } from '../flightApi.js'
-import PublishedSeatMap from '../seats/PublishedSeatMap.jsx'
+import { fetchFlights, flightNumberKey } from '../flightApi.js'
+import PublishedSeatMap, { CommonSeatMap } from '../seats/PublishedSeatMap.jsx'
 import SeatRecommendation from '../seats/SeatRecommendation.jsx'
-import { findSeatLayout, layoutsForFlight, loadSeatLayouts } from '../seats/seatLayouts.js'
+import { layoutsForFlight, loadSeatLayouts } from '../seats/seatLayouts.js'
+import { hasSeatTrait } from '../../../viewer/seatTraits.js'
 import './SeatGuide.css'
 
 const bookingLinks = {
   KE: 'https://www.koreanair.com/reservation/list',
+  OZ: 'https://flyasiana.com/C/KR/KO/index.do',
   TW: 'https://www.trinityairways.com/app/main',
   YP: 'https://www.airpremia.com/a/ko/booking/my-trip',
 }
 
-export default function SeatGuide({ flight, search, seatChoice, onSeatLayoutChange, onFlightUpdate }) {
+const seatPositions = [['window', '창가'], ['aisle', '통로'], ['middle', '가운데']]
+const aircraftCheckWindow = 48 * 60 * 60 * 1000
+
+export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [layouts, setLayouts] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState('')
   const [showSeatMap, setShowSeatMap] = useState(false)
+  const refreshPending = useRef(false)
+  const departureAt = flight?.scheduled_departure && search?.departure_date
+    ? Date.parse(`${search.departure_date}T${flight.scheduled_departure}:00+09:00`)
+    : NaN
+  const refreshAircraft = useEffectEvent((signal) => {
+    void refreshFlight(signal)
+  })
   const flightLayouts = useMemo(
     () => layouts && flight ? layoutsForFlight(layouts, flight) : null,
     [layouts, flight],
@@ -35,11 +47,29 @@ export default function SeatGuide({ flight, search, seatChoice, onSeatLayoutChan
     return () => { active = false }
   }, [hasFlight])
 
-  async function refreshFlight() {
+  useEffect(() => {
+    const remaining = departureAt - Date.now()
+    if (!Number.isFinite(remaining) || remaining <= 0) return
+    const delay = Math.max(0, remaining - aircraftCheckWindow)
+    if (delay > 2 ** 31 - 1) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      if (Date.now() < departureAt) refreshAircraft(controller.signal)
+    }, delay)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [departureAt])
+
+  async function refreshFlight(signal) {
+    if (refreshPending.current) return
+    refreshPending.current = true
     setRefreshing(true)
     setRefreshMessage('')
     try {
-      const { data } = await fetchFlights(search.flightNumber || flight.flight_number, search.departure_date)
+      const { data } = await fetchFlights(search.flightNumber || flight.flight_number, search.departure_date, signal)
+      if (signal?.aborted) return
       if (!data) throw new Error('Flight lookup failed')
       const onSameRoute = (candidate) => candidate.departure_airport === flight.departure_airport
         && candidate.arrival_airport === flight.arrival_airport
@@ -55,8 +85,9 @@ export default function SeatGuide({ flight, search, seatChoice, onSeatLayoutChan
       onFlightUpdate(flight, latest)
       setRefreshMessage('최신 운항 정보를 확인했어요.')
     } catch {
-      setRefreshMessage('운항 정보를 다시 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
+      if (!signal?.aborted) setRefreshMessage('운항 정보를 다시 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
     } finally {
+      refreshPending.current = false
       setRefreshing(false)
     }
   }
@@ -76,13 +107,17 @@ export default function SeatGuide({ flight, search, seatChoice, onSeatLayoutChan
   }
   if (!flightLayouts) return <p role="status">좌석 정보를 불러오는 중이에요.</p>
 
-  const { airlineCode, basis, layout: automaticLayout, publishedLayouts } = flightLayouts
+  const { airlineCode, basis, layout } = flightLayouts
   const bookingUrl = bookingLinks[airlineCode]
-  const canChooseLayout = basis === 'common' || (!automaticLayout && publishedLayouts.length > 0)
-  const selectedLayout = canChooseLayout && findSeatLayout(publishedLayouts, seatChoice)
-  const layout = selectedLayout || automaticLayout
-  const common = basis === 'common' && Boolean(automaticLayout) && !selectedLayout
-  const canShowSeatMap = canChooseLayout || (airlineCode === 'TW' && publishedLayouts.length > 0)
+  const operatingFlight = flight.operating_flight?.replace(/\s+/g, '')
+  const isCodeshare = operatingFlight && flightNumberKey(operatingFlight) !== flightNumberKey(flight.flight_number)
+  const asianaA330Guide = airlineCode === 'OZ' && ['333', 'A333', 'A330-300'].includes(flight.aircraft_type?.trim().toUpperCase())
+    ? 'https://flyasiana.com/C/KR/KO/contents/a330-300'
+    : null
+  const ticket = search?.ticket
+  const common = basis === 'common'
+  const assignedSeat = ticket?.seat && layout && !common ? layout.seats[ticket.seat] : undefined
+  const assignedPositions = seatPositions.filter(([trait]) => hasSeatTrait(assignedSeat, trait)).map(([, name]) => name)
 
   return (
     <div className="seat-guide">
@@ -93,71 +128,62 @@ export default function SeatGuide({ flight, search, seatChoice, onSeatLayoutChan
             <p className="field-help">
               {[search?.departure_date, flight.scheduled_departure, flight.airline].filter(Boolean).join(' · ')}
             </p>
+            {isCodeshare && <p className="field-help">실제 운항편 {operatingFlight}{airlineCode === 'OZ' && ' · 아시아나항공'}</p>}
+            {flight.aircraft_registration && <p className="field-help">기체 등록번호 {flight.aircraft_registration}</p>}
           </div>
           <a className="button secondary" href="#result">항공편 정보 보기</a>
         </div>
+        {ticket && (ticket.seat ? (
+          <p><strong>항공권 좌석 {ticket.seat}</strong>{assignedPositions.length > 0 && ` · ${assignedPositions.join(' / ')}`}</p>
+        ) : <p className="field-help">항공권의 좌석 번호를 확인하지 못했어요.</p>)}
         {basis === 'registration' ? (
-          <p className="field-help">기체 등록번호 {flight.aircraft_registration}로 확인한 배치 · {layout.title}</p>
+          <p className="field-help">등록번호로 확인한 좌석 배치 · {layout.title}</p>
         ) : basis === 'aircraft' ? (
           <p className="field-help">기종 기준 좌석 배치 · {layout.title}</p>
-        ) : selectedLayout ? (
-          <p className="field-help">선택한 좌석표 기준 · {selectedLayout.title}</p>
-        ) : (
-          <div className="seat-layout-notice">
-            <strong>{!publishedLayouts.length
-              ? '이 항공편에 연결할 수 있는 좌석표가 없어요'
-              : flight.aircraft_type
-                ? '이 항공편의 정확한 좌석 배치가 아직 확인되지 않았어요'
-                : '운항 정보에 항공기 기종이 아직 없어요'}</strong>
-            <p className="field-help">{common
-              ? '후보에 공통으로 있는 배열로 먼저 추천해요. 예약 화면과 같은 좌석표를 고르면 배치도에서 좌석도 볼 수 있어요.'
-              : canChooseLayout
-                ? '공통으로 추천할 배열을 찾지 못했어요. 예약 화면과 같은 좌석표를 선택해 주세요.'
-                : '이 항공편의 좌석도는 항공사 예약 내역에서 확인할 수 있어요.'}
-            </p>
-          </div>
-        )}
+        ) : common ? (
+          <p className="field-help">좌석 배치 후보에 공통으로 적용되는 조건으로 추천해요.</p>
+        ) : <p className="field-help">이 항공편의 좌석 배치를 확인하지 못했어요.</p>}
         <div className="actions">
-          {canShowSeatMap ? (
+          {layout && (
             <button className="button secondary" type="button" aria-expanded={showSeatMap}
               aria-controls="flight-seat-preview" onClick={() => setShowSeatMap((open) => !open)}>
-              {showSeatMap ? '좌석표 닫기' : canChooseLayout && !selectedLayout ? '좌석표 비교하기' : '좌석표 보기'}
+              {showSeatMap ? '좌석표 닫기' : common ? '공통 좌석 배열 보기' : '좌석표 보기'}
             </button>
-          ) : bookingUrl && (
+          )}
+          {(!layout || common) && bookingUrl && (
             <a className="button secondary" href={bookingUrl} target="_blank" rel="noopener noreferrer">
-              항공사 좌석표 확인
+              {airlineCode === 'OZ' ? '아시아나 예약 조회' : '항공사 좌석표 확인'}
             </a>
           )}
-          {selectedLayout && automaticLayout && (
-            <button className="button secondary" type="button" onClick={() => {
-              onSeatLayoutChange(null)
-              setShowSeatMap(false)
-            }}>공통 배치로 돌아가기</button>
+          {!layout && asianaA330Guide && (
+            <a className="button secondary" href={asianaA330Guide} target="_blank" rel="noopener noreferrer">
+              아시아나 A330-300 좌석표
+            </a>
           )}
-          <button className="button secondary" type="button" disabled={refreshing} onClick={refreshFlight}>
+          <button className="button secondary" type="button" disabled={refreshing} onClick={() => void refreshFlight()}>
             {refreshing ? '확인 중…' : '운항 정보 다시 확인'}
           </button>
         </div>
         {refreshMessage && <p className="field-help seat-refresh-message" role="status">{refreshMessage}</p>}
-        {canShowSeatMap && (
+        {layout && (
           <div className="seat-preview" id="flight-seat-preview" hidden={!showSeatMap}>
-            {showSeatMap && (
-              <PublishedSeatMap
-                key={publishedLayouts.map(({ id }) => id).join('|')}
-                layouts={publishedLayouts}
-                aircraftKnown={Boolean(flight.aircraft_type)}
-                bookingUrl={bookingUrl}
-                selectedLayoutId={selectedLayout?.id}
-                onUseLayout={canChooseLayout ? (id) => {
-                  onSeatLayoutChange(publishedLayouts.find((item) => item.id === id).layout)
-                  setShowSeatMap(false)
-                } : undefined}
-              />
-            )}
+            {showSeatMap && (common
+              ? <CommonSeatMap layout={layout} />
+              : <PublishedSeatMap key={layout.id} layout={layout} bookingUrl={bookingUrl} />)}
           </div>
         )}
       </Panel>
-      {layout && <SeatRecommendation key={layout.id + ':' + (flight.aircraft_registration || '')} layout={layout} common={common} />}
+      {layout ? (
+        <SeatRecommendation key={layout.id + ':' + (flight.aircraft_registration || '')} layout={layout} common={common} />
+      ) : (
+        <Panel title="좌석 선택 안내">
+          <ul>
+            <li>바깥 풍경을 보고 싶으면 창가 쪽을 확인하세요.</li>
+            <li>자주 일어나거나 이동하려면 통로 쪽이 편해요.</li>
+            <li>일행과 함께 앉으려면 같은 열에서 통로를 사이에 두지 않은 좌석을 찾아보세요.</li>
+          </ul>
+        </Panel>
+      )}
     </div>
   )
 }

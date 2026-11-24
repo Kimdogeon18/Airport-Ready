@@ -3,30 +3,26 @@ import { useState } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import { api } from './api.js'
 
-export default function SaveTripButton({ flight, departureDate, seatChoice }) {
+export default function SaveTripButton({ flight, departureDate }) {
   const { user, loading } = useAuth()
-  const [state, setState] = useState({ saving: false, savedChoice: undefined, error: '', note: '' })
-  const choiceKey = JSON.stringify(seatChoice ?? null)
+  const [state, setState] = useState({ saving: false, saved: false, error: '' })
 
   if (loading) return null
   if (!user) {
     return <a className="button secondary" href="#login">로그인하고 내 항공편으로 저장</a>
   }
-  if (!state.saving && state.savedChoice === choiceKey) {
+  if (state.saved) {
     return (
-      <>
-        <p className="field-help" role="status">
-          내 항공편으로 저장했어요. <a href="#trips">내 항공편 보기 →</a>
-        </p>
-        {state.note && <p className="field-help" role="status">{state.note}</p>}
-      </>
+      <p className="field-help" role="status">
+        내 항공편으로 저장했어요. <a href="#trips">내 항공편 보기 →</a>
+      </p>
     )
   }
 
   async function save() {
-    setState({ saving: true, savedChoice: undefined, error: '', note: '' })
+    setState({ saving: true, saved: false, error: '' })
     try {
-      const saved = await api('/api/trips', {
+      await api('/api/trips', {
         method: 'POST',
         body: {
           flight_number: flight.flight_number,
@@ -39,20 +35,11 @@ export default function SaveTripButton({ flight, departureDate, seatChoice }) {
           aircraft_type: flight.aircraft_type || null,
           aircraft_registration: flight.aircraft_registration || null,
           status: flight.status || null,
-          seat_layout: seatChoice,
         },
       })
-      const layout = saved.seat_layout
-      const choiceSaved = seatChoice === undefined || (seatChoice === null
-        ? layout == null
-        : layout?.airline_code === seatChoice.airline_code && layout.aircraft_type === seatChoice.aircraft_type
-          && layout.layout_version === seatChoice.layout_version)
-      setState({
-        saving: false, savedChoice: choiceKey, error: '',
-        note: choiceSaved ? '' : '선택한 배치는 이 탭의 좌석 추천에 적용돼요.',
-      })
+      setState({ saving: false, saved: true, error: '' })
     } catch (e) {
-      setState({ saving: false, savedChoice: undefined, error: e.message, note: '' })
+      setState({ saving: false, saved: false, error: e.message })
     }
   }
 

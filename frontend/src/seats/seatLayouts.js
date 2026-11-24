@@ -23,7 +23,7 @@ export async function loadSeatLayouts() {
   return layouts
 }
 
-export function findSeatLayout(layouts, selection) {
+function findSeatLayout(layouts, selection) {
   if (!selection) return undefined
   return layouts.find(({ layout }) =>
     layout.airline_code === selection.airline_code
@@ -66,20 +66,17 @@ export function layoutsForFlight(layouts, flight) {
   const verified = flight.verified_seat_layout
   const carrierLayouts = layouts.filter(({ layout }) => layout.airline_code === airlineCode)
   const registered = flight.aircraft_registration && findSeatLayout(carrierLayouts, verified)
-  if (registered) return { airlineCode, basis: 'registration', layout: registered, publishedLayouts: [registered] }
+  if (registered) return { airlineCode, basis: 'registration', layout: registered }
+  if (!aircraft) return { airlineCode, basis: null, layout: null }
   // Incheon's 773 feed can disagree with the 777-300ER shown in Korean Air bookings.
   const alias = airlineCode === 'KE' && ['773', 'B773'].includes(aircraft)
     ? ['B777-300', 'B777-300ER']
     : aircraftAliases[aircraft]
   const types = [alias || aircraft].flat().map((type) => type.toUpperCase())
-  const choices = aircraft
-    ? carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
-    : carrierLayouts
-  if (aircraft && choices.length === 1) {
-    return { airlineCode, basis: 'aircraft', layout: choices[0], publishedLayouts: choices }
+  const choices = carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
+  if (choices.length === 1) {
+    return { airlineCode, basis: 'aircraft', layout: choices[0] }
   }
-  if (aircraft && choices.length > 1) {
-    return { airlineCode, basis: 'common', layout: commonSeatLayout(choices), publishedLayouts: choices }
-  }
-  return { airlineCode, basis: null, layout: null, publishedLayouts: choices }
+  const layout = choices.length > 1 ? commonSeatLayout(choices) : null
+  return { airlineCode, basis: layout ? 'common' : null, layout }
 }

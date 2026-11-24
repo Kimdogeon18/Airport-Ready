@@ -1,35 +1,43 @@
 import { useId } from 'react'
 import { partyRowKey } from '../../../viewer/party.js'
 
-function PatternRows({ layout, match, common }) {
+export function SeatPatternPreview({ layout, match, common, showPassengers = false }) {
   const seatsByRow = new Map()
-  for (const { row, ids } of match.example) {
-    const seats = seatsByRow.get(row.joinKey) || new Set()
-    ids.forEach((id) => seats.add(id))
+  for (const { row, ids, people } of match.example) {
+    const seats = seatsByRow.get(row.joinKey) || new Map()
+    ids.forEach((id, index) => seats.set(id, showPassengers ? people[index] + 1 : ''))
     seatsByRow.set(row.joinKey, seats)
   }
 
-  return layout.rows.filter((row) => seatsByRow.has(partyRowKey(row))).map((row) => {
-    const [number, , groups, deck] = row
-    const rowKey = partyRowKey(row)
-    const seats = seatsByRow.get(rowKey)
-    return (
-      <span className="seat-pattern-row" key={rowKey}>
-        <span>{deck === 2 && '2층 '}{number}열</span>
-        {groups.map((group, groupIndex) => (
-          <span className="seat-pattern-group" key={groupIndex}>
-            {[...group].map((letter, position) => (
-              <span className="seat-pattern-seat" key={position}
-                data-gap={letter === '.' || undefined}
-                data-chosen={seats.has(number + letter) || undefined}>
-                {letter !== '.' && !common && letter}
+  const rows = layout.rows.filter((row) => seatsByRow.has(partyRowKey(row)))
+  return (
+    <span className="seat-pattern-preview" aria-hidden="true">
+      {rows.map((row, rowIndex) => {
+        const [number, , groups, deck] = row
+        const rowKey = partyRowKey(row)
+        const seats = seatsByRow.get(rowKey)
+        return (
+          <span className="seat-pattern-row" key={rowKey}>
+            <span>{common ? `배치 ${rowIndex + 1}` : `${deck === 2 ? '2층 ' : ''}${number}열`}</span>
+            {groups.map((group, groupIndex) => (
+              <span className="seat-pattern-group" key={groupIndex}>
+                {[...group].map((letter, position) => {
+                  const id = number + letter
+                  return (
+                    <span className="seat-pattern-seat" key={position}
+                      data-gap={letter === '.' || undefined}
+                      data-chosen={seats.has(id) || undefined}>
+                      {common ? seats.get(id) : letter !== '.' && letter}
+                    </span>
+                  )
+                })}
               </span>
             ))}
           </span>
-        ))}
-      </span>
-    )
-  })
+        )
+      })}
+    </span>
+  )
 }
 
 export default function SeatPatternCards({ layout, options, chosen, sameRowMatches, common, onSelect }) {
@@ -48,9 +56,7 @@ export default function SeatPatternCards({ layout, options, chosen, sameRowMatch
               aria-labelledby={id} aria-describedby={incompatible ? id + '-limit' : undefined}
               aria-pressed={active} onClick={() => onSelect(option.key)}>
               <strong id={id}>{option.label}</strong>
-              <span className="seat-pattern-preview" aria-hidden="true">
-                <PatternRows layout={layout} match={sameRowMatch || option.match} common={common} />
-              </span>
+              <SeatPatternPreview layout={layout} match={sameRowMatch || option.match} common={common} />
               {incompatible && <span className="seat-pattern-limit" id={id + '-limit'}>한 열에 앉기 어려워요</span>}
             </button>
           )
