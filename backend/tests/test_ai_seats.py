@@ -22,7 +22,7 @@ def test_no_key_is_503(monkeypatch):
 def test_answer_is_cleaned(monkeypatch):
     sent = []
     monkeypatch.setattr(ai_seats, "ask_gemini", lambda prompt: sent.append(prompt) or {
-        "assignments": [{"passenger": 2, "seat": "28b"}, {"passenger": 1, "seat": "28A"}, {"passenger": 9, "seat": "1A"}],
+        "assignments": [{"passenger": 2, "seat": "1-28b"}, {"passenger": 1, "seat": "28A"}, {"passenger": 9, "seat": "1A"}],
         "reason": "창가와 바로 옆자리예요."})
     r = client().post("/api/seat-recommendations/ai", json=BODY).json()
     assert r == {"seats": ["28A", "28B"], "reason": "창가와 바로 옆자리예요."}

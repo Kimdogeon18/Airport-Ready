@@ -8,11 +8,12 @@
 - 조건(인원·배치·승객별 조건·우선순위)은 사람이 화면에서 고른다. Gemini 는 좌석표에서 자리만 고른다.
 - 답은 화면(frontend/src/seats/aiRecommend.js)이 좌석표와 대조해 다시 검사한다. 틀리면 기존 계산으로 추천한다.
 - 키: backend/.env 의 GEMINI_API_KEY (깃허브에 올리지 않는다). 없으면 503 → 화면은 기존 계산을 쓴다.
-- 모델: GEMINI_MODEL (기본 gemini-2.5-flash). 무료 등급은 호출 수 제한이 있고 보낸 내용을 구글이 개선에 쓸 수 있다.
+- 모델: GEMINI_MODEL (쉼표로 여러 개, 기본 gemini-3.8-flash,gemini-3.5-flash-lite — 앞 모델이 붐비면 다음 모델). 무료 등급은 호출 수 제한이 있고 보낸 내용을 구글이 개선에 쓸 수 있다.
   좌석표와 조건만 보내고 이름·예약 정보는 보내지 않는다.
 - 끄려면: aiRecommend.js 의 USE_GEMINI = false, 또는 main.py 에서 이 라우터 한 줄을 뺀다.
 """
 import json
+import re
 
 import requests
 from fastapi import APIRouter, HTTPException
@@ -27,10 +28,10 @@ KEYS = {"window", "aisle", "legroom", "bassinet", "pet", "exitRow", "front", "ac
 PROMPT = """너는 항공기 좌석 추천 계산기다. 아래 좌석표에서 일행 {size}명의 좌석을 골라 JSON 으로만 답한다.
 
 [좌석표 읽는 법]
-한 줄이 한 열이다: "층-열번호: 묶음 | 묶음 | 묶음". | 는 통로, 같은 묶음 안에서 이웃한 글자는 나란히 붙은 자리다.
-"." 은 좌석이 없는 칸이다. 자리 뒤 괄호는 특성이다:
+한 줄이 한 열이다: "열번호: 묶음 | 묶음 | 묶음" (2층 기종은 앞에 "2층"). 좌석번호는 열번호+글자다 (예: 28열의 A → 28A). | 는 통로, 같은 묶음 안에서 이웃한 글자는 나란히 붙은 자리다.
+"." 은 좌석이 없거나 이 일행이 앉을 수 없는 칸이다. 자리 뒤 괄호는 특성이다:
 W 창가, A 통로, M 가운데, L 다리 공간 넓음, F 앞쪽 구역, K 앞이 벽, B 요람 가능, E 비상구열,
-P 반려동물 지정석, H 장애인 지정석, X 앉을 수 없음(제한 좌석),
+P 반려동물 지정석, H 장애인 지정석,
 lav=화장실 가까움 점수, door=내리는 문 가까움 점수, quiet=엔진 소음이 적은 정도 (모두 0~100, 클수록 좋음).
 
 [반드시 지킬 조건]
@@ -39,7 +40,7 @@ lav=화장실 가까움 점수, door=내리는 문 가까움 점수, quiet=엔�
 - {same_row}
 - {same_deck}
 - 승객별 조건 (그 승객 자리에 해당 특성이 꼭 있어야 한다): {passengers}
-- X 자리는 고르지 않는다. P·H·E 자리는 그 조건을 요청한 승객에게만 준다.
+- P·H 자리, 그리고 E 자리 중 비상구 조건이 붙은 자리는 그 조건을 요청한 승객에게만 준다.
 - 좌석표에 있는 자리만, 한 자리에 한 명만.
 
 [고르는 기준]
@@ -92,20 +93,30 @@ def ask_gemini(prompt: str) -> dict:
     key = settings.get("GEMINI_API_KEY")
     if not key:
         raise HTTPException(503, "AI 추천이 아직 설정되지 않았어요.")
-    model = settings.get("GEMINI_MODEL", "gemini-2.5-flash")
-    try:
-        r = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            headers={"x-goog-api-key": key},
-            json={"contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA,
-                                       "temperature": 0}},
-            timeout=60,
-        )
-    except requests.RequestException:
-        raise HTTPException(502, "AI 서버에 연결하지 못했어요.") from None
+    # 앞 모델이 붐비거나(503) 없거나(404) 응답이 늦으면 다음 모델로 (무료 등급은 큰 모델이 자주 붐빈다)
+    models = [m.strip() for m in settings.get("GEMINI_MODEL", "gemini-3.8-flash,gemini-3.5-flash-lite").split(",") if m.strip()]
+    r = None
+    for model in models:
+        try:
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": key},
+                json={"contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA,
+                                           "temperature": 0}},
+                timeout=30,
+            )
+        except requests.RequestException:
+            r = None
+            continue
+        if r.status_code not in (404, 500, 503):
+            break
+    if r is None:
+        raise HTTPException(502, "AI 서버에 연결하지 못했어요.")
     if r.status_code == 429:
         raise HTTPException(429, "AI 무료 사용량을 다 썼어요.")
+    if r.status_code == 402:  # 키가 결제(선불 크레딧) 프로젝트에 묶여 있고 크레딧이 없을 때
+        raise HTTPException(502, "AI 키의 결제 크레딧이 없어요. 무료 등급 프로젝트의 키를 쓰세요.")
     if not r.ok:
         raise HTTPException(502, f"AI 응답 오류({r.status_code}).")
     try:
@@ -125,7 +136,8 @@ def clean(raw: dict, size: int) -> dict:
             person = int(a.get("passenger"))
         except (TypeError, ValueError):
             continue
-        seat = str(a.get("seat") or "").strip().upper()[:5]
+        found = re.findall(r"\d+[A-Z]", str(a.get("seat") or "").upper())  # "1-28J" 같은 답도 28J 로
+        seat = found[-1] if found else ""
         if seat and 1 <= person <= size:
             seats[person - 1] = seat
     reason = raw.get("reason") if isinstance(raw.get("reason"), str) else ""

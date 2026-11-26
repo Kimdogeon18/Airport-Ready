@@ -11,22 +11,25 @@ const TAGS = [
   ['L', (s) => hasSeatTrait(s, 'extra_legroom')], ['F', (s) => hasSeatTrait(s, 'front_preferred')],
   ['K', (s) => hasSeatTrait(s, 'bulkhead')], ['B', (s) => hasSeatTrait(s, 'bassinet')], ['E', (s) => hasSeatTrait(s, 'exit_row')],
   ['P', (s) => hasSeatRestriction(s, 'pet_designated')], ['H', (s) => hasSeatRestriction(s, 'disabled_designated')],
-  ['X', (s) => hasSeatRestriction(s, 'restricted_seat')],
 ]
 
-// 좌석표를 AI 가 읽을 글자로: "1-28: A(W lav80 door60 quiet74)B(M) | ..."
-export function seatMapText(layout, cabin) {
-  return layout.rows.filter((row) => row[1] === cabin).map(([number, , groups, deck = 1]) => {
+// 좌석표를 AI 가 읽을 글자로: "28: A(W lav80 door60 quiet74)B(M) | ..." (2층 기종만 "2층 28: ...")
+// 이 일행 누구도 앉을 수 없는 자리(제한 좌석, 아무도 요청하지 않은 지정석)는 "." 으로 빼서 AI 가 고르지 못하게 한다.
+export function seatMapText(layout, cabin, requests) {
+  const rows = layout.rows.filter((row) => row[1] === cabin)
+  const twoDecks = rows.some((row) => (row[3] ?? 1) !== 1)
+  const allowed = requests.reduce((bits, keys) => bits | allowedBits(keys), 0)
+  return rows.map(([number, , groups, deck = 1]) => {
     const cells = groups.map((letters) => [...letters].map((letter) => {
       const seat = layout.seats[number + letter]
-      if (letter === '.' || !seat) return '.'
+      if (letter === '.' || !seat || seat[2] == null || (seat[2] & ~allowed)) return '.'
       const tags = TAGS.filter(([, test]) => test(seat)).map(([tag]) => tag)
       if (seat[3] != null) tags.push('lav' + seat[3])
       if (seat[4] != null) tags.push('door' + seat[4])
       if (seat[7] != null) tags.push('quiet' + seat[7])
       return letter + '(' + tags.join(' ') + ')'
     }).join(''))
-    return `${deck}-${number}: ${cells.join(' | ')}`
+    return `${twoDecks ? deck + '층 ' : ''}${number}: ${cells.join(' | ')}`
   }).join('\n')
 }
 
@@ -82,7 +85,7 @@ export async function recommendWithGemini({ layout, cabin, pattern, requests, pr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         pattern, same_row: location.sameRow, same_deck: location.sameDeck,
-        passengers: requests, priorities, seats: seatMapText(layout, cabin),
+        passengers: requests, priorities, seats: seatMapText(layout, cabin, requests),
       }),
     })
   } catch {
