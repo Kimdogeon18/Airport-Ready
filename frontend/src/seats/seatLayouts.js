@@ -73,6 +73,8 @@ export function layoutsForFlight(layouts, flight) {
     ? ['B777-300', 'B777-300ER']
     : aircraftAliases[aircraft]
   const types = [alias || aircraft].flat().map((type) => type.toUpperCase())
+  // Air Premia publishes four 787-9 variants; our catalog only covers the 309-seat version.
+  if (airlineCode === 'YP' && types.includes('B787-9')) return { airlineCode, basis: null, layout: null }
   const choices = carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
   if (choices.length === 1) {
     return { airlineCode, basis: 'aircraft', layout: choices[0] }

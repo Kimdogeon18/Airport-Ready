@@ -117,7 +117,7 @@ def test_incheon_route_uses_the_departure_terminal(monkeypatch, terminal, destin
     monkeypatch.setattr(departure, "car_route", route)
     monkeypatch.setattr(departure, "security_status", security)
     plan = departure.DepartureRequest(
-        departure_date=datetime.now(KOREA_TIME).date(), scheduled_departure="19:50",
+        departure_date=datetime.now(KOREA_TIME).date() + timedelta(days=1), scheduled_departure="19:50",
         airport="ICN", terminal=terminal, flight_number="KE81", transport="car",
         origin={"longitude": 126.97, "latitude": 37.55},
     )
@@ -133,7 +133,7 @@ def test_incheon_calculation_without_a_terminal_allows_manual_travel_time(monkey
     monkeypatch.setattr(departure, "car_route", unexpected_lookup)
     monkeypatch.setattr(departure, "security_status", unexpected_lookup)
     plan = departure.DepartureRequest(
-        departure_date=datetime.now(KOREA_TIME).date(), scheduled_departure="19:50",
+        departure_date=datetime.now(KOREA_TIME).date() + timedelta(days=1), scheduled_departure="19:50",
         airport="ICN", flight_number="KE81", transport="car", travel_minutes=60,
     )
     result = departure.calculate_departure(plan)

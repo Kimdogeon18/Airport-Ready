@@ -11,6 +11,7 @@ client.cnf
 __pycache__/
 *.pyc
 .venv/
+backend/.python-runtime/
 venv/
 
 # 편집기·OS

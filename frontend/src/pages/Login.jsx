@@ -4,6 +4,9 @@ import { useAuth } from '../auth/useAuth.js'
 import Icon from '../components/Icon.jsx'
 import './Login.css'
 
+const kakaoLoginUrl = '/api/auth/kakao/login?next=%2F%23login'
+const kakaoSwitchUrl = `${kakaoLoginUrl}&switch_account=true`
+
 function GoogleSignIn({ clientId, onSuccess, onError, onScriptLoadError }) {
   const container = useRef(null)
   const [width, setWidth] = useState(0)
@@ -79,6 +82,9 @@ export default function Login() {
               <p className="login-note">{user.auth_provider === 'kakao' ? '카카오' : 'Google'} 계정으로 로그인했어요.</p>
             </div>
             <a className="button" href="#trips">내 항공편 보기</a>
+            {user.auth_provider === 'kakao' && (
+              <a className="button secondary" href={kakaoSwitchUrl}>다른 카카오 계정으로 로그인</a>
+            )}
             <button className="button secondary" type="button" disabled={pending}
               onClick={() => changeSession(logout, '로그아웃하지 못했어요. 다시 시도하세요.')}>로그아웃</button>
           </div>
@@ -95,10 +101,13 @@ export default function Login() {
               />
             ) : <p className="login-note">현재 Google 로그인을 사용할 수 없어요.</p>}
             {config.kakao_login ? (
-              <a className="login-kakao" href="/api/auth/kakao/login?next=%2F%23login">
-                <Icon name="chat" size={18} />
-                <span>카카오로 로그인</span>
-              </a>
+              <>
+                <a className="login-kakao" href={kakaoLoginUrl}>
+                  <Icon name="chat" size={18} />
+                  <span>카카오로 로그인</span>
+                </a>
+                <a className="button secondary" href={kakaoSwitchUrl}>다른 카카오 계정으로 로그인</a>
+              </>
             ) : <p className="login-note">카카오 로그인 설정이 필요해요.</p>}
           </div>
         ) : !error && <p role="status">로그인 방법을 불러오고 있어요.</p>}

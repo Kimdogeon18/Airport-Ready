@@ -1,3 +1,12 @@
+import { airlines } from '../airlines.js'
+
+export function counterAirline(flight) {
+  const code = (flight.operating_flight || flight.flight_number || '').trim().slice(0, 2).toUpperCase()
+  const known = airlines.find((carrier) => carrier.code === code)
+  if (known) return known.name
+  return code === flight.flight_number?.slice(0, 2).toUpperCase() ? flight.airline : ''
+}
+
 const incheonSite = 'https://www.airport.kr'
 const incheonPage = (id) => `${incheonSite}/ap_ko/${id}/subview.do`
 const incheonMapIds = { T1: 'P01', T2: 'P03', 탑승동: 'P02' }
@@ -53,21 +62,74 @@ function kacAirport(name, site, menuId, airportId) {
 }
 
 const airports = {
-  GMP: kacAirport('김포국제공항', 'gimpo', 1420, 'A1101'),
-  PUS: kacAirport('김해국제공항', 'gimhae', 220, 'A1102'),
-  CJU: kacAirport('제주국제공항', 'jeju', 160, 'A1103'),
+  GMP: {
+    ...kacAirport('김포국제공항', 'gimpo', 1420, 'A1101'),
+    departures: 'https://www.airport.co.kr/gimpo/cms/frCon/index.do?MENU_ID=1010',
+    domesticSecurity: 'https://www.airport.co.kr/gimpo/cms/frCon/index.do?MENU_ID=2670',
+    checkIn: {
+      domestic: {
+        location: '국내선 청사',
+        checkInLocation: '국내선 청사 2층',
+        checkInFloor: '2F',
+        checkInGuide: 'https://www.airport.co.kr/gimpo/cms/frCon/index.do?MENU_ID=1100',
+      },
+      international: {
+        checkInLocation: '국제선 청사 2층',
+        checkInFloor: '2F',
+        checkInGuide: 'https://www.airport.co.kr/gimpo/cms/frCon/index.do?CONTENTS_NO=1&MENU_ID=1100',
+      },
+    },
+  },
+  PUS: {
+    ...kacAirport('김해국제공항', 'gimhae', 220, 'A1102'),
+    departures: 'https://www.airport.co.kr/gimhae/cms/frCon/index.do?MENU_ID=110',
+    domesticSecurity: 'https://www.airport.co.kr/gimhae/cms/frCon/index.do?MENU_ID=1030',
+    checkIn: {
+      domestic: {
+        checkInLocation: '국내선 청사 2층',
+        checkInFloor: '2F',
+        checkInGuide: 'https://www.airport.co.kr/gimhae/cms/frCon/index.do?MENU_ID=130',
+      },
+      international: {
+        checkInLocation: '국제선 청사 2층',
+        checkInFloor: '2F',
+        checkInGuide: 'https://www.airport.co.kr/gimhae/cms/frCon/index.do?CONTENTS_NO=2&MENU_ID=130',
+      },
+    },
+  },
+  CJU: {
+    ...kacAirport('제주국제공항', 'jeju', 160, 'A1103'),
+    departures: 'https://www.airport.co.kr/jeju/cms/frCon/index.do?MENU_ID=30',
+    domesticSecurity: 'https://www.airport.co.kr/jeju/index.do',
+    checkIn: {
+      domestic: {
+        checkInLocation: '국내선 3층 출발장',
+        checkInFloor: '3F',
+        checkInGuide: 'https://www.airport.co.kr/jeju/cms/frCon/index.do?MENU_ID=50',
+      },
+      international: {
+        checkInLocation: '국제선 3층 출발장',
+        checkInFloor: '3F',
+        checkInGuide: 'https://www.airport.co.kr/jeju/cms/frCon/index.do?CONTENTS_NO=1&MENU_ID=50',
+      },
+    },
+  },
   TAE: kacAirport('대구국제공항', 'daegu', 200, 'A1104'),
   CJJ: kacAirport('청주국제공항', 'cheongju', 200, 'A1106'),
 }
 
 export function airportGuideFor(flight) {
   const code = flight.departure_airport
-  const flightType = { domestic: '국내선', international: '국제선' }[flight.flight_type]
   if (code !== 'ICN') {
+    const airport = airports[code]
+    // Older saved itineraries can omit the flight type even when both airports are known.
+    const flightType = flight.flight_type || (airport && Object.hasOwn(airports, flight.arrival_airport) ? 'domestic' : undefined)
     return {
-      ...airports[code],
-      name: airports[code]?.name || flight.departure_name || code,
-      location: flight.terminal || flightType,
+      ...airport,
+      name: airport?.name || flight.departure_name || code,
+      flightType,
+      location: flight.terminal || { domestic: '국내선', international: '국제선' }[flightType],
+      ...airport?.checkIn?.[flightType],
     }
   }
 

@@ -15,6 +15,12 @@ const bookingLinks = {
 
 const seatPositions = [['window', '창가'], ['aisle', '통로'], ['middle', '가운데']]
 const aircraftCheckWindow = 48 * 60 * 60 * 1000
+const aircraftLookupMessages = {
+  not_configured: '현재 기종 정보 서비스가 연결되지 않아 이 항공편의 좌석 배치를 확인할 수 없어요.',
+  unavailable: '기종 정보 조회에 실패해 좌석 배치를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.',
+  not_provided: '정보 제공처에서 이 항공편에 해당하는 기종·기체번호를 확인하지 못했어요.',
+  outside_window: '기종 정보는 출발일이 가까워지면 다시 조회해요. 제공처에 따라 확인 가능한 시점은 달라질 수 있어요.',
+}
 
 export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [layouts, setLayouts] = useState(null)
@@ -82,7 +88,9 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         return
       }
       onFlightUpdate(flight, latest)
-      setRefreshMessage('최신 운항 정보를 확인했어요.')
+      setRefreshMessage(latest.aircraft_type || latest.aircraft_registration
+        ? '최신 운항 정보를 확인했어요.'
+        : aircraftLookupMessages[latest.aircraft_lookup_status] || '운항 정보를 확인했지만 기종·기체번호는 확인되지 않았어요.')
     } catch {
       if (!signal?.aborted) setRefreshMessage('운항 정보를 다시 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
     } finally {
@@ -138,7 +146,11 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
           <p className="field-help">기종 기준 좌석 배치 · {layout.title}</p>
         ) : common ? (
           <p className="field-help">좌석 배치 후보에 공통으로 적용되는 조건으로 추천해요.</p>
-        ) : <p className="field-help">이 항공편의 좌석 배치를 확인하지 못했어요.</p>}
+        ) : (
+          <p className="field-help">{flight.aircraft_type || flight.aircraft_registration
+            ? '조회된 기체에 사용할 수 있는 좌석표가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'
+            : aircraftLookupMessages[flight.aircraft_lookup_status] || '운항 정보에 기종과 기체 등록번호가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'}</p>
+        )}
         <div className="actions">
           {layout && (
             <button className="button secondary" type="button" aria-expanded={showSeatMap}

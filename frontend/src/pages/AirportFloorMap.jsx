@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
+import { counterAirline } from './airportDirectory.js'
 import { compactName, fetchFloorMap, findMapsWithPins, gateNumber, relevantPins } from '../airport/floorMaps.js'
 
 const quickSearch = ['환전', '약국', '화장실']
 
 export default function AirportFloorMap({ airport, flight, facility }) {
-  const [line, setLine] = useState(flight.flight_type || '')
+  const [line, setLine] = useState(airport.flightType || '')
   const [floorId, setFloorId] = useState(null)
   const [data, setData] = useState(null)
   const [floorMatches, setFloorMatches] = useState(null)
@@ -23,10 +24,11 @@ export default function AirportFloorMap({ airport, flight, facility }) {
   const gateMap = facility === 'gate'
   const gate = gateNumber(flight.gate)
   const focused = facility !== 'facilities'
-  const airline = compactName(flight.airline || '')
+  const carrier = counterAirline(flight) || ''
+  const airline = compactName(carrier)
   const requestedFloor = focused ? null : floorId
   // 김포 국내선 공식 이용 안내는 2층을 탑승수속층으로 지정한다.
-  const checkInFloor = checkIn && code === 'GMP' && line === 'domestic' ? '2F' : null
+  const checkInFloor = checkIn && (airport.checkInFloor || (code === 'GMP' && line === 'domestic' ? '2F' : null))
   const departureEntrances = security && code === 'GMP' && line === 'domestic'
   const knownFloor = departureEntrances ? '3F' : checkInFloor
 
@@ -49,6 +51,7 @@ export default function AirportFloorMap({ airport, flight, facility }) {
 
         const results = await findMapsWithPins(initial, loadFloor, knownFloor, (pins) =>
           relevantPins(pins, facility, airline, gate, departureEntrances),
+          checkIn,
         )
         if (!controller.signal.aborted) setFloorMatches(results)
       } catch {
@@ -58,7 +61,7 @@ export default function AirportFloorMap({ airport, flight, facility }) {
 
     load()
     return () => controller.abort()
-  }, [code, line, requestedFloor, attempt, focused, facility, airline, knownFloor, gateMap, gate, departureEntrances])
+  }, [code, line, requestedFloor, attempt, focused, facility, airline, knownFloor, gateMap, gate, departureEntrances, airport.checkInFloor, checkIn])
 
   const maps = floorMatches?.maps
   const currentMap = focused ? maps?.find(({ floor_id }) => floor_id === floorId) ?? maps?.[0] : data
@@ -104,7 +107,7 @@ export default function AirportFloorMap({ airport, flight, facility }) {
 
   return (
     <Panel title={`${airport.name} 층별 지도`}>
-      {!flight.flight_type && (
+      {!airport.flightType && (
         <label className="airport-map-field">
           이용 구역
           <select value={line} onChange={(event) => {
@@ -147,10 +150,12 @@ export default function AirportFloorMap({ airport, flight, facility }) {
         <>
           {focused ? (
             <div className="airport-counter-toolbar">
-              <p className="airport-counter-caption">{checkIn && `${flight.airline || flight.flight_number} · `}{floor.name} {mapLabel}</p>
+              <p className="airport-counter-caption">
+                {checkIn && !pins.length ? airport.checkInLocation || airport.location : <>{checkIn && `${carrier || flight.flight_number} · `}{floor.name} {mapLabel}</>}
+              </p>
               {highlightLocation && !imageFailed && (
                 <button type="button" className="button secondary" onClick={() => setZoomed(!zoomed)}>
-                  {zoomed ? '전체 지도 보기' : `${checkIn ? '카운터' : locationLabel} 위치 확대`}
+                  {zoomed ? '전체 지도 보기' : checkIn && !pins.length ? '수속층 지도 확대' : `${checkIn ? '카운터' : locationLabel} 위치 확대`}
                 </button>
               )}
             </div>
@@ -227,7 +232,7 @@ export default function AirportFloorMap({ airport, flight, facility }) {
                       <span className="airport-map-counter-dot" aria-hidden="true">{multipleCheckpoints ? index + 1 : '✓'}</span>
                       {locationPin?.id === pin.id && (
                         <span className={pin.left > 50 ? 'airport-map-counter-name is-left' : 'airport-map-counter-name'} aria-hidden="true">
-                          {checkIn ? flight.airline || pin.name : pin.name}
+                          {checkIn ? carrier || pin.name : pin.name}
                         </span>
                       )}
                     </>
@@ -242,8 +247,10 @@ export default function AirportFloorMap({ airport, flight, facility }) {
             {selectedPin ? `${floor.name} · ${selectedPin.name}`
               : highlightLocation && locationPin ? `파란색 표시가 ${focused ? mapLabel : locationPin.name} 위치예요.`
                 : pins.length ? '지도 표시를 누르면 시설 이름을 확인할 수 있어요.'
-                : '이 층에 검색 결과가 없어요. 다른 층이나 검색어로 확인해 보세요.'}
+                : checkIn ? '공식 안내에 따른 수속층 지도예요. 항공사 카운터의 정확한 위치는 현장 안내판에서 확인하세요.'
+                  : '이 층에 검색 결과가 없어요. 다른 층이나 검색어로 확인해 보세요.'}
           </p>
+          {checkIn && pins.length > 0 && <p className="muted">공식 지도에 표시된 항공사 구역이며, 해당 항공편의 실시간 배정 카운터를 뜻하지는 않아요.</p>}
         </>
       )}
       <div className="actions">

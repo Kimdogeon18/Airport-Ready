@@ -15,7 +15,7 @@ function isAirlineCounter(pin, airline) {
 export function gateNumber(value) {
   const number = compactName(String(value ?? '')).replace(/^(?:탑승구|탑승게이트|boardinggate|gate)/, '')
     .replace(/(?:번)?(?:탑승구|탑승게이트|boardinggate|gate)$/, '').replace(/번$/, '')
-  return /^\d+[a-z]?$/.test(number) ? number.replace(/^0+(?=\d)/, '') : ''
+  return /^(?:r\d{1,2}|\d+[a-z]?)$/.test(number) ? number.replace(/^0+(?=\d)/, '') : ''
 }
 
 export function relevantPins(pins, facility, airline, gate, departureEntrances) {
@@ -37,7 +37,7 @@ export async function fetchFloorMap({ code, line, gateMap, departureEntrances, f
   return response.json()
 }
 
-export async function findMapsWithPins(initial, loadFloor, knownFloor, filterPins) {
+export async function findMapsWithPins(initial, loadFloor, knownFloor, filterPins, showKnownFloor = false) {
   const floors = knownFloor ? initial.floors.filter(({ name }) => name === knownFloor) : initial.floors
   const results = await Promise.allSettled(floors.map(({ id }) =>
     id === initial.floor_id ? initial : loadFloor(id),
@@ -46,7 +46,8 @@ export async function findMapsWithPins(initial, loadFloor, knownFloor, filterPin
     if (result.status !== 'fulfilled') return []
     const map = result.value
     const pins = filterPins(map.pins)
-    return pins.length ? [{ ...map, pins }] : []
+    // A verified check-in floor is still useful when the official map has no airline marker.
+    return pins.length || (showKnownFloor && knownFloor) ? [{ ...map, pins }] : []
   })
   return { maps, incomplete: results.some(({ status }) => status === 'rejected') }
 }

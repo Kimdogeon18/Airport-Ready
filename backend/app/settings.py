@@ -14,3 +14,7 @@ load_dotenv(os.getenv("API_ENV_FILE") or BACKEND / "api.env", override=False)
 
 def get(name: str, default: str = "") -> str:
     return os.getenv(name, default).strip()
+
+
+def secure_cookies() -> bool:
+    return get("COOKIE_SECURE") == "1" or get("FRONTEND_URL").lower().startswith("https://")

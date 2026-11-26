@@ -53,8 +53,8 @@ def verify_google_credential(credential: str) -> dict:
     cid = client_id()
     try:
         claims = id_token.verify_oauth2_token(credential, google_requests.Request(), cid)
-    except ValueError as e:  # 서명·만료·aud 불일치 등
-        raise AuthError(f"구글 토큰 확인 실패: {e}") from None
+    except ValueError:  # 서명·만료·aud 불일치 등
+        raise AuthError("구글 로그인 정보를 확인하지 못했어요") from None
     if claims.get("iss") not in GOOGLE_ISSUERS:
         raise AuthError("구글이 발급한 토큰이 아닙니다")
     return claims

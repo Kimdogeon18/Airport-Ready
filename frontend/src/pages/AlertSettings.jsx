@@ -13,9 +13,21 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [deliveryFeedback, setDeliveryFeedback] = useState(() => {
+    const message = new URLSearchParams(window.location.search).get('login_error')
+    return message ? { message, failed: true } : null
+  })
   const [type, setType] = useState('checkin')
   const [checkedAt, setCheckedAt] = useState(Date.now)
   const canScheduleDeparture = Date.parse(recommendedLeaveAt) > checkedAt
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('login_error')) {
+      url.searchParams.delete('login_error')
+      window.history.replaceState(null, '', url)
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -36,6 +48,22 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
       setAlerts(await notificationRequest())
     } catch (err) {
       setError(err.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function testDelivery() {
+    setPending(true)
+    setDeliveryFeedback(null)
+    try {
+      const { delivery_method: method } = await notificationRequest('/test', { method: 'POST' })
+      const message = method === 'email'
+        ? '테스트 이메일을 보냈어요. 로그인한 Google 계정의 메일함을 확인하세요.'
+        : '테스트 알림을 보냈어요. 카카오톡 나와의 채팅을 확인하세요.'
+      setDeliveryFeedback({ message, failed: false })
+    } catch (err) {
+      setDeliveryFeedback({ message: err.message, failed: true })
     } finally {
       setPending(false)
     }
@@ -75,9 +103,33 @@ export default function AlertSettings({ flight, search, recommendedLeaveAt }) {
     && flight.source !== 'saved' && !flight.status?.includes('결항')
   const active = alerts.filter(({ setting_status: status }) => status === 'active')
   const channel = user.notify_channel ?? 'in_app'
+  const usesKakao = user.auth_provider === 'kakao'
 
   return (
     <>
+      <Panel title={usesKakao ? '카카오톡 알림' : '이메일 알림'}>
+        {channel !== 'in_app' && (
+          <button className="button secondary" type="button" disabled={pending} onClick={testDelivery}>
+            {usesKakao ? '테스트 알림 보내기' : '테스트 이메일 보내기'}
+          </button>
+        )}
+        {channel === 'in_app' && usesKakao && (
+          <>
+            <p className="field-help">카카오톡으로 받으려면 메시지 전송에 동의해 주세요.</p>
+            <a className="button secondary" href="/api/auth/kakao/talk-consent">카카오톡 알림 연결</a>
+          </>
+        )}
+        {channel === 'in_app' && !usesKakao && (
+          <p className="field-help">
+            {user.email ? '서버에 이메일 발송 계정이 설정되면 테스트할 수 있어요.' : '이메일 주소가 확인된 Google 계정으로 로그인해 주세요.'}
+          </p>
+        )}
+        {deliveryFeedback && (
+          <p className={deliveryFeedback.failed ? 'flight-error' : 'field-help'} role={deliveryFeedback.failed ? 'alert' : 'status'}>
+            {deliveryFeedback.message}
+          </p>
+        )}
+      </Panel>
       <Panel title="알림 예약">
         {schedulable ? (
           <form onSubmit={save}>

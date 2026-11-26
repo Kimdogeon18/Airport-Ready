@@ -1,6 +1,7 @@
 import re
 from functools import lru_cache
 from html.parser import HTMLParser
+from math import cos, radians, sin
 from time import time
 from xml.etree import ElementTree
 
@@ -10,6 +11,7 @@ from .external.common import ExternalApiError
 
 SITE = "https://www.airport.co.kr"
 SVG = "{http://www.w3.org/2000/svg}"
+GATE_NUMBER = r"(R\d{1,2}|\d{1,3}[A-Z]?)"
 AIRPORTS = {
     "GMP": ("gimpo", "A1101", "2F"),
     "PUS": ("gimhae", "A1102", "2F"),
@@ -88,16 +90,22 @@ def _svg_position(label, parents):
         while label is not None:
             transform = label.get("transform")
             if transform:
-                function, _, args = transform.partition("(")
-                values = [float(value) for value in re.split(r"[\s,]+", args.rstrip(")").strip())]
-                if function == "matrix" and len(values) == 6:
-                    a, b, c, d, e, f = values
-                    x, y = a * x + c * y + e, b * x + d * y + f
-                elif function == "translate" and len(values) in (1, 2):
-                    x += values[0]
-                    y += values[1] if len(values) == 2 else 0
-                else:
-                    return None
+                transforms = re.findall(r"([a-zA-Z]+)\(([^()]*)\)", transform)
+                for function, args in reversed(transforms):
+                    values = [float(value) for value in re.split(r"[\s,]+", args.strip())]
+                    if function == "matrix" and len(values) == 6:
+                        a, b, c, d, e, f = values
+                        x, y = a * x + c * y + e, b * x + d * y + f
+                    elif function == "translate" and len(values) in (1, 2):
+                        x += values[0]
+                        y += values[1] if len(values) == 2 else 0
+                    elif function == "rotate" and len(values) in (1, 3):
+                        angle = radians(values[0])
+                        cx, cy = values[1:] or (0, 0)
+                        dx, dy = x - cx, y - cy
+                        x, y = cx + cos(angle) * dx - sin(angle) * dy, cy + sin(angle) * dx + cos(angle) * dy
+                    else:
+                        return None
             label = parents.get(label)
         return x, y
     except ValueError:
@@ -121,11 +129,19 @@ def _map_label_pins(image, label_type, _cache_interval):
         return []
 
     parents = {child: parent for parent in root.iter() for child in parent}
+    next_sibling = {left: right for parent in root.iter() for left, right in zip(parent, list(parent)[1:])}
     pins = []
     for label in root.iter(f"{SVG}text"):
         text = "".join(label.itertext()).strip()
         if label_type == "gate":
-            match = re.fullmatch(r"탑승구\s*(\d+[A-Z]?)", text, re.I)
+            match = re.fullmatch(r"탑승구\s*" + GATE_NUMBER, text, re.I)
+            if text == "탑승구":
+                number = next_sibling.get(label)
+                if number is not None and number.tag == f"{SVG}text":
+                    match = re.fullmatch(GATE_NUMBER, "".join(number.itertext()).strip(), re.I)
+                    start, end = _svg_position(label, parents), _svg_position(number, parents)
+                    if not start or not end or abs(start[1] - end[1]) > height * 0.005 or not 0 < end[0] - start[0] < width * 0.06:
+                        match = None
             if not match:
                 continue
             name = f"{match[1].upper()}번 탑승구"

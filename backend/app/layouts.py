@@ -5,7 +5,7 @@
 328석만 일반석이 3-4-3). 그래서 아래 순서로 정한다.
 
 1. 기체 등록번호(인천공항 aircraftRegNo, 예 HL8247)가 aircraft_registrations 에 있으면 → 그 배치로 확정
-2. 기종 코드(aircraftSubtype, 예 77W)에 맞는 배치가 하나뿐이면 → 확정
+2. 기종 코드(aircraftSubtype, 예 77W)에 맞는 배치가 하나뿐이고 배치 자료가 완전하면 → 확정
 3. 여러 개면 → 확정하지 않고 후보 목록을 준다. 화면에서 사용자가 고르거나(PUT /api/trips/{id}/layout),
    좌석 추천은 common_seats() 처럼 모든 후보에 있는 좌석만 쓴다.
 
@@ -71,6 +71,9 @@ def candidate_layouts(db: Session, airline_code: str | None, aircraft_type: str 
     types = aircraft_types(aircraft_type, airline)
     if not types:
         return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "unknown_aircraft"}
+    # Air Premia publishes four 787-9 variants; our catalog only covers the 309-seat version.
+    if airline == "YP" and "B787-9" in types:
+        return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "no_layout"}
     layouts = db.scalars(select(SeatLayout).where(SeatLayout.airline_code == airline,
                                                   SeatLayout.aircraft_type.in_(types))
                          .order_by(SeatLayout.aircraft_type, SeatLayout.layout_id)).all()

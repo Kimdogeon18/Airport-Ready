@@ -56,6 +56,23 @@ def test_candidates_registration_single_and_multiple(client):
         assert reg["confirmed"] and reg["layout_id"] == ids["328"] and reg["reason"] == "registration"
 
 
+def test_air_premia_incomplete_catalog_requires_matching_registration(client):
+    with client.db() as db:
+        layout = SeatLayout(airline_code="YP", aircraft_type="B787-9", layout_version="9-309")
+        db.add(layout)
+        db.flush()
+        db.add(AircraftRegistration(registration="HL8387", airline_code="YP", layout_id=layout.layout_id,
+                                    source="테스트", verified_on=date(2026, 11, 24)))
+        db.commit()
+
+        for reg in (None, "HL8516"):
+            unknown = candidate_layouts(db, "YP", "789", reg)
+            assert not unknown["confirmed"] and not unknown["candidates"]
+
+        known = candidate_layouts(db, "YP", "789", "HL8387")
+        assert known["confirmed"] and known["layout_id"] == layout.layout_id
+
+
 def test_trip_layout_flow(client):
     with client.db() as db:
         ids = _layouts(db)

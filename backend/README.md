@@ -24,6 +24,8 @@ PyMySQL 로 MySQL 8 에 접속하려면 `cryptography` 패키지가 필요하다
 
 ## 처음 설정 (팀원 공통, Python 으로 넣기)
 
+백엔드 의존성 설치에는 Python 3.11 이상을 사용합니다.
+
 ```
 cd backend
 pip install -r requirements.txt
@@ -71,6 +73,14 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 ## 외부 API (`app/external/`)
 
 키는 서버 환경 변수나 로컬 `backend/.env`에 설정한다. 별도 파일의 경로는 `API_ENV_FILE`로 지정할 수 있고, 기존 로컬 `backend/api.env`도 읽는다. 공항과 지도 API에는 `DATA_GO_KR_KEY_IIAC`, `DATA_GO_KR_KEY_KAC`, `KAKAO_REST_API_KEY`, `KAKAO_JAVASCRIPT_KEY`를 사용한다.
+
+김포·김해·제주 출발편에 기종과 등록번호를 표시하려면 공공데이터포털의 전국공항 실시간 항공기 기종 및 등록번호 정보 API 활용 신청을 승인받고, `DATA_GO_KR_KEY_KAC_AIRCRAFT`에 승인된 키를 설정한다.
+
+### 운영 서버
+
+- Caddy에서 실제 서비스 도메인으로 HTTPS를 적용하고, 프런트엔드와 `/api/`를 같은 도메인에서 제공한다. Uvicorn은 `127.0.0.1:8000`으로 바인딩한다.
+- 서버의 `FRONTEND_URL`을 운영 HTTPS 주소로 설정하고, Google과 Kakao에 동일한 운영 주소를 등록한다. HTTPS 주소를 사용하면 세션 쿠키에 Secure가 적용되고 API 문서가 비공개로 전환된다.
+- 운영 설정 파일과 데이터베이스의 접근 권한은 서비스 계정으로 제한한다. OAuth 콜백의 인가 코드나 주소 검색어가 운영 접근 로그에 남지 않도록 요청 쿼리를 기록하지 않는다.
 `python scripts/check_apis.py` 로 전부 한 번에 확인한다(키는 출력하지 않음).
 
 | 모듈 · 함수 | 쓰는 기능 | 비고 |
@@ -88,10 +98,14 @@ MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db
 
 ### 항공편 조회 실행
 
+Python 3.12 가상환경은 처음 한 번만 만든다. 이미 `.venv`가 있으면 생성 단계를 건너뛴다.
+
 ```powershell
 cd backend
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+if (-not (Test-Path .venv)) { py -3.12 -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw '패키지 설치 실패' }
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 별도 터미널에서 저장소의 `frontend` 폴더로 이동해 `npm.cmd run dev`를 실행한다.
