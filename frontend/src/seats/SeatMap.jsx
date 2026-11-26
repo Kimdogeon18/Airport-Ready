@@ -49,9 +49,9 @@ function CabinFacilities({ facilities }) {
     <div className="cabin-facilities">
       {['L', 'C', 'R'].map((side) => (
         <div key={side}>
-          {[...new Set(facilities.filter((facility) => facility[3] === side).map(([type]) => type))]
+          {facilities.filter((facility) => facility[3] === side).map(([type]) => type)
             .filter((type) => Object.hasOwn(facilityNames, type))
-            .map((type) => <span className="cabin-facility" data-facility={type} key={type}>{facilityNames[type]}</span>)}
+            .map((type, index) => <span className="cabin-facility" data-facility={type} key={index}>{facilityNames[type]}</span>)}
         </div>
       ))}
     </div>
@@ -147,7 +147,7 @@ function CabinRow({ row, code, groups, seats, passengers, candidates, highlight,
   )
 }
 
-export default function SeatMap({ layout, cabin, example = noRecommendations, candidates }) {
+export default function SeatMap({ layout, cabin, recommendationCabin, example = noRecommendations, candidates }) {
   const map = useRef(null)
   const [selected, setSelected] = useState(null)
   const [highlight, setHighlight] = useState('none')
@@ -163,7 +163,7 @@ export default function SeatMap({ layout, cabin, example = noRecommendations, ca
   const firstExampleSeat = example[0]?.ids[0]
   const activeSeat = selected?.example === example
     ? selected.seat
-    : firstExampleSeat ? { id: firstExampleSeat, cabin } : null
+    : firstExampleSeat ? { id: firstExampleSeat, cabin: recommendationCabin ?? cabin } : null
 
   useEffect(() => {
     const container = map.current

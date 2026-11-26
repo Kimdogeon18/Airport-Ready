@@ -18,6 +18,7 @@ function savedFlight(trip) {
     gate: trip.gate,
     aircraft_type: trip.aircraft_type,
     aircraft_registration: trip.aircraft_registration,
+    seat_layout: trip.seat_layout,
     status: trip.flight_status,
     source: 'saved',
   }
