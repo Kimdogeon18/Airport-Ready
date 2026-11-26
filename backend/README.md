@@ -116,6 +116,16 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 
 백엔드 테스트는 `python -m pytest tests -q`로 실행한다.
 
+## 좌석 추천 AI 계산 (실험, `app/ai_seats.py`)
+
+- 화면에서 사람이 고른 조건(인원·일행 배치·승객별 조건·우선순위)과 좌석표를 Gemini 에 보내 자리를 고르게 한다.
+  `POST /api/seat-recommendations/ai`
+- 화면(`frontend/src/seats/aiRecommend.js`)이 AI 답을 좌석표와 다시 대조한다. 없는 자리·조건 불일치·배치 모양이 다르면
+  버리고 기존 계산(`viewer/party.js`)으로 추천한다. 키가 없거나 무료 한도를 넘어도 기존 계산으로 넘어간다.
+- 설정: `backend/.env` 에 `GEMINI_API_KEY=` (Google AI Studio 무료 키, 깃허브에 올리지 않는다), 선택 `GEMINI_MODEL=` (기본 gemini-2.5-flash)
+- 무료 등급은 보낸 내용을 구글이 서비스 개선에 쓸 수 있다. 좌석표와 조건만 보내고 이름·예약 정보는 보내지 않는다.
+- 끄기: `aiRecommend.js` 의 `USE_GEMINI = false`
+
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 
 `traits` 키: `cabin_class`(F 일등석·C 비즈니스·V 프리미엄·Y 일반석), `window`, `aisle`, `middle`, `zone`, `deck`(1·2층),

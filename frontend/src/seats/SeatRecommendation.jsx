@@ -7,6 +7,7 @@ import {
   partyMatch, partyOptions, partySeatMatches, recommendParty,
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
+import { USE_GEMINI, recommendWithGemini } from './aiRecommend.js'
 
 const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
@@ -45,6 +46,8 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [recipients, setRecipients] = useState({})
   const [outcome, setOutcome] = useState(null)
   const [alternativeIndex, setAlternativeIndex] = useState(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiNote, setAiNote] = useState('')
   const preferencesField = useRef(null)
 
   const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
@@ -113,10 +116,23 @@ export default function SeatRecommendation({ layout, common = false }) {
     setOutcome(null)
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
-    if (!chosen || layoutConflict || missingRecipients) return
+    if (!chosen || layoutConflict || missingRecipients || aiBusy) return
     const requests = people.map((person) => priorities.filter((key) => recipients[key].includes(person)))
+    setAiNote('')
+    // 후보 배치 공통 추천(common)은 좌석번호가 실제 자리가 아니라 AI 를 쓰지 않는다
+    if (USE_GEMINI && !common) {
+      setAiBusy(true)
+      const ai = await recommendWithGemini({ layout, cabin, pattern: chosen.pattern, requests, priorities, location })
+      setAiBusy(false)
+      if (!ai.error) {
+        setOutcome({ result: { example: ai.example, eligible: ai.eligible }, alternatives: [], requests, reason: ai.reason })
+        setAlternativeIndex(null)
+        return
+      }
+      setAiNote(ai.error + ' 기본 계산으로 추천했어요.')
+    }
     const blocks = partyBlocks(layout, cabin, size, true)
     const recommendation = recommendParty(layout, blocks, chosen.pattern, priorities, requests, location)
     setOutcome({ ...recommendation, requests })
@@ -240,10 +256,11 @@ export default function SeatRecommendation({ layout, common = false }) {
               <p className="field-help">선택한 조건마다 해당하는 승객을 골라 주세요.</p>
             )}
             <div className="actions">
-              <button className="button" disabled={layoutConflict || missingRecipients}>
-                추천 조합 보기
+              <button className="button" disabled={layoutConflict || missingRecipients || aiBusy}>
+                {aiBusy ? 'AI가 좌석을 고르는 중…' : '추천 조합 보기'}
               </button>
             </div>
+            {aiNote && <p className="field-help" role="status">{aiNote}</p>}
           </>
         )}
       </form>
@@ -254,6 +271,7 @@ export default function SeatRecommendation({ layout, common = false }) {
             <>
               <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : '추천 배치'}</h3>
               {outcome.kept && <AlternativeConditions requests={outcome.requests} kept={outcome.kept} />}
+              {outcome.reason && <p className="field-help">AI(Gemini) 추천 이유 · {outcome.reason}</p>}
               {common && (
                 <figure className="seat-result-diagram">
                   <figcaption>추천 좌석 배치 · 숫자는 승객 순서예요</figcaption>
