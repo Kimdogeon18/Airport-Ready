@@ -7,8 +7,13 @@
 
 여러 번 실행해도 된다. 같은 공항 코드는 갱신하고, 같은 (항공사, 기종, 배치 버전)의 좌석은 지우고 다시 넣는다.
 좌석 데이터는 ../data/<항공사>/<항공사>_seats.json (crawler/build_seats.py 결과)을 읽는다.
+기체 등록번호 → 좌석 배치는 ../data/aircraft_registrations.csv 를 읽는다 (한 대씩 확인해서 채우는 표).
+  열: registration(HL8008), airline_code(KE), aircraft_type(B777-300ER), layout_version(seat_layouts 와 같은 값),
+      source(확인 근거), verified_on(YYYY-MM-DD)
 """
+import csv
 import json
+from datetime import date
 import sys
 from pathlib import Path
 
@@ -16,9 +21,10 @@ BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import select  # noqa: E402
+from sqlalchemy.orm import selectinload  # noqa: E402
 
 from app.database import SessionLocal  # noqa: E402
-from app.models import Airport, Seat, SeatLayout  # noqa: E402
+from app.models import AircraftRegistration, Airport, Seat, SeatLayout  # noqa: E402
 
 DATA_DIR = BACKEND.parent / "data"
 SEAT_SOURCES = ["koreanair", "airpremia", "trinity"]
@@ -55,8 +61,7 @@ def map_fields(item: dict) -> dict:
     return {"display_name": item.get("title"), "cabin_rows": rows, "engine_position": item.get("engine_position")}
 
 
-def seed_seats(db) -> tuple[int, int]:
-    layout_count = seat_count = 0
+def verified_seat_layouts():
     for name in SEAT_SOURCES:
         path = DATA_DIR / name / f"{name}_seats.json"
         if not path.exists():
@@ -66,39 +71,96 @@ def seed_seats(db) -> tuple[int, int]:
             if item["validation"]["status"] != "ok":
                 print(f"  건너뜀(검증 전): {item['title']}")
                 continue
-            info = item["seat_layout"]
-            layout = db.scalar(select(SeatLayout).where(
-                SeatLayout.airline_code == info["airline_code"],
-                SeatLayout.aircraft_type == info["aircraft_type"],
-                SeatLayout.layout_version == info["layout_version"],
-            ))
-            if layout is None:
-                layout = SeatLayout(**info)
-                db.add(layout)
-            else:
-                layout.source_reference = info["source_reference"]
-            layout.facilities = item.get("facilities")
-            layout.data_sources = item.get("sources")
-            for k, v in map_fields(item).items():
-                setattr(layout, k, v)
-            if layout.layout_id is not None:
-                layout.seats.clear()  # cascade 로 기존 좌석 삭제 후 다시 넣는다
-                db.flush()
-            layout.seats.extend(
-                Seat(seat_number=s["seat_number"], zone=s["zone"], traits=s["traits"], restrictions=s["restrictions"])
-                for s in item["seats"]
-            )
-            layout_count += 1
-            seat_count += len(item["seats"])
-    return layout_count, seat_count
+            yield item
+
+
+def seed_seats(db) -> tuple[int, int]:
+    inputs = {}
+    for item in verified_seat_layouts():
+        info = item["seat_layout"]
+        key = (info["airline_code"], info["aircraft_type"], info["layout_version"])
+        if key in inputs:
+            raise ValueError(f"좌석 배치가 중복돼요: {key}")
+        inputs[key] = item
+
+    existing = {
+        (layout.airline_code, layout.aircraft_type, layout.layout_version): layout
+        for layout in db.scalars(select(SeatLayout).options(selectinload(SeatLayout.seats)))
+    }
+    for key in inputs.keys() & existing.keys():
+        existing[key].seats.clear()
+    # Delete old seats before inserting the same seat numbers under the existing layout IDs.
+    db.flush()
+
+    seat_count = 0
+    for key, item in inputs.items():
+        info = item["seat_layout"]
+        layout = existing.get(key)
+        if layout is None:
+            layout = SeatLayout(**info)
+            db.add(layout)
+        else:
+            layout.source_reference = info["source_reference"]
+        layout.facilities = item.get("facilities")
+        layout.data_sources = item.get("sources")
+        for field, value in map_fields(item).items():
+            setattr(layout, field, value)
+        layout.seats.extend(
+            Seat(seat_number=seat["seat_number"], zone=seat["zone"],
+                 traits=seat["traits"], restrictions=seat["restrictions"])
+            for seat in item["seats"]
+        )
+        seat_count += len(item["seats"])
+    return len(inputs), seat_count
+
+
+def read_aircraft_registrations(path: Path = DATA_DIR / "aircraft_registrations.csv"):
+    if not path.exists():
+        return
+    seen = set()
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            reg = (row.get("registration") or "").replace("-", "").strip().upper()
+            if not reg:
+                continue
+            if reg in seen:
+                raise ValueError(f"기체 등록번호가 중복돼요: {reg}")
+            seen.add(reg)
+            key = (row["airline_code"].strip().upper(), row["aircraft_type"].strip(), row["layout_version"].strip())
+            day = (row.get("verified_on") or "").strip()
+            source = (row.get("source") or "").strip() or None
+            yield reg, key, source, date.fromisoformat(day) if day else None
+
+
+def seed_registrations(db, path: Path = DATA_DIR / "aircraft_registrations.csv") -> int:
+    count = 0
+    for reg, (airline, aircraft, version), source, verified_on in read_aircraft_registrations(path):
+        layout = db.scalar(select(SeatLayout).where(
+            SeatLayout.airline_code == airline,
+            SeatLayout.aircraft_type == aircraft,
+            SeatLayout.layout_version == version,
+        ))
+        if layout is None:
+            print(f"  건너뜀: {reg} 의 좌석 배치({airline} {aircraft} {version}) 없음")
+            continue
+        item = db.get(AircraftRegistration, reg) or AircraftRegistration(registration=reg)
+        item.airline_code = airline
+        item.layout_id = layout.layout_id
+        item.source = source
+        item.verified_on = verified_on
+        db.add(item)
+        count += 1
+    return count
 
 
 def main():
     with SessionLocal() as db:
         airports = seed_airports(db)
         layouts, seats = seed_seats(db)
+        db.flush()
+        regs = seed_registrations(db)
         db.commit()
-    print(f"공항 {airports}개, 좌석 배치 {layouts}개, 좌석 {seats}개를 넣었습니다.")
+    print(f"공항 {airports}개, 좌석 배치 {layouts}개, 좌석 {seats}개, 기체 등록번호 {regs}개를 넣었습니다.")
 
 
 if __name__ == "__main__":

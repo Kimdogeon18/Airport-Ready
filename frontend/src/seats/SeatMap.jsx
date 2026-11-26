@@ -1,0 +1,208 @@
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { PARTY_PREFERENCES, partySeatMatches } from '../../../viewer/party.js'
+import { CABIN_LABELS, RESTRICTIONS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
+import { SeatSymbolLegend, SeatSymbolList } from './SeatSymbols.jsx'
+import './SeatMap.css'
+
+const facilityNames = {
+  lavatory: '화장실',
+  lavatory_accessible: '장애인 화장실',
+  galley: '갤리',
+  exit: '출입문',
+  overwing_exit: '비상구',
+  bassinet: '요람',
+}
+const restrictionLabels = {
+  pet_designated: '반려동물 지정 좌석',
+  disabled_designated: '장애인 지정 좌석',
+  restricted_seat: '이용 제한석',
+  exit_row_requirements: '비상구 좌석 이용 조건 확인',
+}
+const noRecommendations = []
+
+function facilitiesByRow(facilities, rows) {
+  const rowNumbers = new Set(rows.map(([row]) => row))
+  const before = new Map()
+  const after = new Map()
+  for (const facility of facilities) {
+    const [, afterRow, beforeRow] = facility
+    const useAfter = rowNumbers.has(afterRow)
+    const target = useAfter ? after : before
+    const row = useAfter ? afterRow : beforeRow
+    if (!rowNumbers.has(row)) continue
+    if (!target.has(row)) target.set(row, [])
+    target.get(row).push(facility)
+  }
+  return { before, after }
+}
+
+function CabinFacilities({ facilities }) {
+  if (!facilities?.length) return null
+  return (
+    <div className="cabin-facilities">
+      {['L', 'C', 'R'].map((side) => (
+        <div key={side}>
+          {[...new Set(facilities.filter((facility) => facility[3] === side).map(([type]) => type))]
+            .filter((type) => Object.hasOwn(facilityNames, type))
+            .map((type) => <span className="cabin-facility" data-facility={type} key={type}>{facilityNames[type]}</span>)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SeatDetails({ selected, layout }) {
+  const seat = layout.seats[selected?.id]
+  if (!seat) return <p className="field-help">좌석을 누르면 세부 정보를 볼 수 있어요.</p>
+
+  const properties = ['legroom', 'front', 'bassinet', 'bulkhead']
+    .filter((key) => partySeatMatches(seat, key))
+    .map((key) => PARTY_PREFERENCES[key][0])
+  const limits = RESTRICTIONS.filter((key) => hasSeatRestriction(seat, key)).map((key) => restrictionLabels[key])
+  const location = ['window', 'aisle'].filter((key) => partySeatMatches(seat, key))
+    .map((key) => PARTY_PREFERENCES[key][0])
+  if (hasSeatTrait(seat, 'middle')) location.push('가운데 좌석')
+  const facts = [
+    ['좌석 위치', location.join(' · ')],
+    ['구역', ['앞쪽', '중간', '뒤쪽'][seat[0]]],
+    ['좌석 특성', properties.join(' · ')],
+    ['화장실까지', seat[5] == null ? null : seat[5] + '열'],
+    ['이용 조건', limits.join(' · ')],
+  ].filter(([, value]) => value)
+
+  return (
+    <>
+      <div className="cabin-seat-detail-heading">
+        <strong>{selected.id}</strong>
+        <span>{CABIN_LABELS[selected.cabin]}</span>
+      </div>
+      <dl>
+        {facts.map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
+    </>
+  )
+}
+
+function CabinRow({ row, code, groups, seats, passengers, eligible, selectedId, onSelect }) {
+  return (
+    <div className="cabin-row">
+      <span className="cabin-row-number">{row}</span>
+      <div className="cabin-row-seats">
+        {groups.map((group, groupIndex) => (
+          <div className="cabin-seat-group" key={groupIndex}>
+            {[...group].map((letter, position) => {
+              const id = row + letter
+              const seat = seats[id]
+              if (!seat || letter === '.') {
+                return <span className="cabin-seat cabin-seat-gap" data-cabin={code} key={position} aria-hidden="true" />
+              }
+              const passenger = passengers.get(id)
+              const emphasized = eligible?.has(id)
+              const exit = partySeatMatches(seat, 'exitRow')
+              const traits = ['legroom', 'front', 'bassinet', 'pet', 'accessible']
+                .filter((key) => partySeatMatches(seat, key)).map((key) => PARTY_PREFERENCES[key][0])
+              const label = [id, CABIN_LABELS[code], ...traits,
+                exit && '비상구열', passenger && '배치 예시: 승객 ' + passenger]
+                .filter(Boolean).join(' · ')
+              return (
+                <button
+                  className="cabin-seat"
+                  type="button"
+                  key={position}
+                  data-cabin={code}
+                  data-seat={id}
+                  data-recommended={passenger || undefined}
+                  data-emphasized={emphasized || undefined}
+                  aria-label={label}
+                  aria-pressed={selectedId === id}
+                  title={label}
+                  onClick={() => onSelect({ id, cabin: code })}
+                >
+                  <span>{letter}</span>
+                  <SeatSymbolList seat={seat} />
+                  {exit && <span className="cabin-seat-exit" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+      <span className="cabin-row-number" aria-hidden="true">{row}</span>
+    </div>
+  )
+}
+
+export default function SeatMap({ layout, cabin, example = noRecommendations, eligible, candidateLabel }) {
+  const map = useRef(null)
+  const [clicked, setClicked] = useState(null)
+  const passengers = new Map()
+  for (const block of example) {
+    block.ids.forEach((id, index) => passengers.set(id, block.people[index] + 1))
+  }
+  const rows = layout.rows.filter((row) => !cabin || row[1] === cabin)
+  const decks = [...new Set(rows.map((row) => row[3] ?? 1))].sort()
+  const presentCabins = [...new Set(rows.map((row) => row[1]))]
+  const firstId = example[0]?.ids[0]
+  const selected = clicked?.example === example && clicked?.eligible === eligible
+    ? clicked.seat
+    : firstId ? { id: firstId, cabin: rows.find(([row]) => Number(firstId.slice(0, -1)) === row)?.[1] } : null
+
+  useEffect(() => {
+    const container = map.current
+    const first = container.querySelector('[data-recommended][aria-pressed="true"]')
+    if (first) {
+      container.scrollTop = first.getBoundingClientRect().top
+        - container.getBoundingClientRect().top + container.scrollTop - 20
+    }
+  }, [example])
+
+  return (
+    <div className="cabin-viewer">
+      <div className="cabin-toolbar">
+        <div className="cabin-legend" aria-label="좌석도 범례">
+          {presentCabins.map((code) => <span key={code} data-cabin={code}>{CABIN_LABELS[code]}</span>)}
+          {eligible?.size > 0 && <span className="cabin-legend-recommended">{candidateLabel} {eligible.size}석</span>}
+          {passengers.size > 0 && <span className="cabin-legend-example">숫자 · 예시의 승객 번호</span>}
+          <SeatSymbolLegend />
+        </div>
+      </div>
+      <div className="cabin-viewer-content">
+        <div className="cabin-scroll" ref={map} role="region" aria-label="좌석 배치도" tabIndex={0}>
+          {decks.map((deck) => {
+            const deckRows = rows.filter((row) => (row[3] ?? 1) === deck).sort((a, b) => a[0] - b[0])
+            const facilities = (layout.facilities || []).filter((facility) => (facility[4] ?? 1) === deck)
+            const markers = facilitiesByRow(facilities, deckRows)
+            return (
+              <section className="cabin-fuselage" key={deck} aria-label={deck + '층 좌석 배치'}>
+                <h4 className="cabin-nose">▲ {decks.length > 1 ? deck + '층 기수' : '기수'}</h4>
+                {deckRows.map(([row, code, groups], index) => (
+                  <Fragment key={row}>
+                    <CabinFacilities facilities={markers.before.get(row)} />
+                    {code !== deckRows[index - 1]?.[1] && <h5 className="cabin-class">{CABIN_LABELS[code]}</h5>}
+                    <CabinRow
+                      row={row}
+                      code={code}
+                      groups={groups}
+                      seats={layout.seats}
+                      passengers={passengers}
+                      eligible={eligible}
+                      selectedId={selected?.id}
+                      onSelect={(seat) => setClicked({ seat, example, eligible })}
+                    />
+                    <CabinFacilities facilities={markers.after.get(row)} />
+                  </Fragment>
+                ))}
+              </section>
+            )
+          })}
+        </div>
+        <aside className="cabin-seat-details" aria-live="polite" aria-label="좌석 상세">
+          <h4>좌석 상세</h4>
+          <SeatDetails selected={selected} layout={layout} />
+        </aside>
+      </div>
+    </div>
+  )
+}

@@ -15,7 +15,7 @@
 알림은 로그인 방식(auth_provider)에 따라 구글 → Gmail, 카카오 → 카카오톡으로 간다 (app/notify).
 """
 import secrets
-from urllib.parse import quote, unquote
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
 from fastapi.responses import RedirectResponse
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app import settings
 from app.database import get_db
 from app.models import User
+from app.notify.senders import channel_for
 
 from . import kakao, service
 
@@ -45,15 +46,9 @@ class UserOut(BaseModel):
     notify_channel: str | None  # "email" · "kakao" · None(받을 수단 없음)
 
 
-def notify_channel(u: User) -> str | None:
-    if u.auth_provider == "kakao":
-        return "kakao" if u.kakao_token and u.kakao_token.can_send_talk() else None
-    return "email" if u.email else None
-
-
 def _out(u: User) -> UserOut:
     return UserOut(user_id=u.user_id, auth_provider=u.auth_provider, email=u.email,
-                   display_name=u.display_name, notify_channel=notify_channel(u))
+                   display_name=u.display_name, notify_channel=channel_for(u))
 
 
 def _set_session(response: Response, token: str) -> None:
@@ -94,8 +89,11 @@ def google_login(body: GoogleLoginIn, response: Response, db: Session = Depends(
 
 
 def _safe_next(next_path: str | None) -> str:
-    # 다른 사이트로 보내는 열린 리다이렉트를 막는다: 우리 화면 안의 경로만 허용
-    return next_path if next_path and next_path.startswith("/") and not next_path.startswith("//") else "/"
+    if not next_path or "\\" in next_path or any(ord(char) < 32 for char in next_path):
+        return "/#login"
+    if not next_path.startswith("/") or next_path.startswith("//"):
+        return "/#login"
+    return next_path
 
 
 def _frontend(path: str) -> str:
@@ -124,7 +122,9 @@ def kakao_callback(code: str | None = None, state: str | None = None, error: str
     next_path = _safe_next(unquote(next_path))
 
     def fail(reason: str):
-        resp = RedirectResponse(_frontend(f"{next_path}?login_error={quote(reason)}"), status_code=302)
+        path = urlsplit(next_path)
+        query = urlencode([*parse_qsl(path.query), ("login_error", reason)])
+        resp = RedirectResponse(_frontend(path._replace(query=query).geturl()), status_code=302)
         resp.delete_cookie(STATE_COOKIE, path="/api/auth/kakao")
         return resp
 
@@ -139,6 +139,12 @@ def kakao_callback(code: str | None = None, state: str | None = None, error: str
         session_token = service.new_session(db, user)
     except service.AuthConfigError as e:
         raise HTTPException(503, str(e)) from None
+    except kakao.KakaoTokenError as e:
+        if e.provider_code == "KOE010":
+            return fail("카카오 로그인 설정 오류 (KOE010). 서버의 KAKAO_CLIENT_SECRET을 확인해 주세요.")
+        if e.provider_code == "KOE006":
+            return fail("카카오 로그인 설정 오류 (KOE006). 등록된 리다이렉트 URI를 확인해 주세요.")
+        return fail("카카오 토큰 발급에 실패했어요. 다시 로그인해 주세요.")
     except service.AuthError:
         db.rollback()
         return fail("카카오 로그인에 실패했어요")

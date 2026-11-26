@@ -1,10 +1,10 @@
 # 좌석 점수 로직 정리 (seats.traits)
 
-작성: 이윤성 / 기준 코드: `crawler/build_seats.py` (점수 계산), `backend/scripts/seed.py` (DB 넣기)
+작성: 이윤성 / 기준 코드: `crawler/build_seats.py` (좌석 생성), `crawler/seat_facilities.py` (점수 계산), `backend/scripts/seed.py` (DB 넣기)
 대상: 좌석 추천·최종 수정 담당 (Codex 등으로 수정할 때 이 문서를 같이 넘기면 된다)
 
 > 점수를 바꾸면 `python crawler/build_seats.py` → `python crawler/make_viewer_data.py` → `cd backend && python scripts/seed.py` → `python scripts/export_mysql_sql.py` 순서로 다시 만든다.
-> 점수 공식은 전부 `crawler/build_seats.py` 의 `apply_facilities()` 와 그 위 상수(`TARGET_CLASSES`, `ENGINE_REF`, `NOISE_CURVE` 등)에 있다.
+> 점수 공식은 `crawler/seat_facilities.py`의 `apply_facilities()`와 그 위 상수(`TARGET_CLASSES`, `ENGINE_REF`, `NOISE_CURVE` 등)에 있다.
 
 ---
 
@@ -15,7 +15,8 @@
   → data/<항공사>/<항공사>_seatmaps_raw.json      원본 (설명문 문장, 이미지 주소, 공식 좌석 수)
   → data/<항공사>/seat_corrections.json           이미지로 확인한 보정값 (등급별 열, 배열, 없는 좌석)
   → data/<항공사>/facilities_detected.json        이미지에서 뽑은 시설 위치 (화장실·갤리·출입문·요람)
-  → crawler/build_seats.py                        좌석 생성 + 특성·점수 계산
+  → crawler/build_seats.py                        좌석 생성
+  → crawler/seat_facilities.py                    시설 특성·점수 계산
   → data/<항공사>/<항공사>_seats.json             결과
   → backend/scripts/seed.py                       MySQL seats.traits (JSON), seat_layouts.facilities/cabin_rows
 ```

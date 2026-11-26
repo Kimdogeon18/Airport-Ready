@@ -1,0 +1,85 @@
+const incheonSite = 'https://www.airport.kr'
+const incheonPage = (id) => `${incheonSite}/ap_ko/${id}/subview.do`
+const incheonMapIds = { T1: 'P01', T2: 'P03', 탑승동: 'P02' }
+const incheonIndoorMap = (id) => `${incheonSite}/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=${id || 'P01'}#/search`
+export const incheonLocationMap = (id) => `${incheonSite}/geomap/ap_ko/view.do?type=1&alertType=0&poiId=${id}`
+const incheonTerminals = {
+  T1: { name: '제1여객터미널', security: incheonPage(6650), floorPlan: 't1' },
+  T2: { name: '제2여객터미널', security: incheonPage(6652), floorPlan: 't2' },
+}
+
+function incheonBoardingArea(gate) {
+  const match = /^(\d+)[A-Z]?$/i.exec(String(gate ?? '').trim())
+  if (!match) return undefined
+  const number = Number(match[1])
+  if (number >= 1 && number <= 50) return 'T1'
+  if (number >= 101 && number <= 132) return '탑승동'
+  if (number >= 208 && number <= 290) return 'T2'
+}
+
+// 위치 ID는 인천공항 공식 편의·공공시설 안내의 지도 링크를 따른다.
+const incheonPlaces = {
+  T1: [
+    { id: 923, name: '우리은행 환전소', location: '3층 일반구역 · 4번 출국장 근처' },
+    { id: 916, name: '하나은행 환전소', location: '3층 일반구역 · 2번 출국장 근처' },
+    { id: 473, name: '흡연실', location: '3층 일반구역 · 6~7번 출입구 근처' },
+  ],
+  T2: [
+    { id: 44, name: '우리은행 환전소', location: '3층 일반구역 · B 체크인 카운터 근처' },
+    { id: 903, name: '국민은행 환전소', location: '3층 일반구역 · L 체크인 카운터 근처' },
+    { id: 458, name: '흡연실', location: '3층 일반구역 · 4~5번 출입구 근처' },
+    { id: 152, name: '흡연실', location: '3층 면세구역 · 264번 탑승구 근처' },
+  ],
+  탑승동: [{ id: 819, name: '흡연실', location: '3층 · 108번 탑승구 근처' }],
+}
+
+function kacAirport(name, site, menuId, airportId) {
+  return {
+    name,
+    map: `https://www.airport.co.kr/${site}/cms/frFacCon/facilityMapList.do?listGbn=2&MENU_ID=${menuId}&acd=${airportId}`,
+  }
+}
+
+const airports = {
+  GMP: kacAirport('김포국제공항', 'gimpo', 1420, 'A1101'),
+  PUS: kacAirport('김해국제공항', 'gimhae', 220, 'A1102'),
+  CJU: kacAirport('제주국제공항', 'jeju', 160, 'A1103'),
+  TAE: kacAirport('대구국제공항', 'daegu', 200, 'A1104'),
+  CJJ: kacAirport('청주국제공항', 'cheongju', 200, 'A1106'),
+}
+
+export function airportGuideFor(flight) {
+  const code = flight.departure_airport
+  const flightType = { domestic: '국내선', international: '국제선' }[flight.flight_type]
+  if (code !== 'ICN') {
+    return {
+      ...airports[code],
+      name: airports[code]?.name || flight.departure_name || code,
+      location: flight.terminal || flightType,
+    }
+  }
+
+  const terminal = flight.terminal === '탑승동' ? 'T1' : flight.terminal
+  const terminalGuide = incheonTerminals[terminal]
+  const mapId = incheonMapIds[flight.terminal]
+  const boardingArea = incheonBoardingArea(flight.gate)
+  return {
+    name: '인천국제공항',
+    location: terminalGuide?.name || flight.terminal,
+    terminal: terminalGuide ? terminal : undefined,
+    map: terminalGuide?.security || incheonPage(886),
+    indoorMap: incheonIndoorMap(mapId),
+    boardingMap: incheonIndoorMap(incheonMapIds[boardingArea] || mapId),
+    boardingLocation: incheonTerminals[boardingArea]?.name || boardingArea,
+    places: incheonPlaces[flight.terminal],
+    floorPlan: terminalGuide && `${incheonSite}/sites/fnctView/images/func/img_bg_traffic_${terminalGuide.floorPlan}.jpg`,
+    security: terminalGuide?.security,
+    facilities: incheonPage(1008),
+    gate: incheonPage(886),
+    'check-in': incheonPage(894),
+  }
+}
+
+export function airportAssignments(flight) {
+  return { 'check-in': flight?.check_in, gate: flight?.gate }
+}

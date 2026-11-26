@@ -2,11 +2,13 @@
 카카오 로그인 + 로그인 방식별 알림(구글→Gmail, 카카오→카카오톡) 테스트. 외부 서버는 가짜로 바꾼다.
 """
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from sqlalchemy import select
 
 from app.auth import kakao, service
+from app.auth.kakao import exchange_code as exchange_kakao_code
 from app.models import KakaoToken, NotificationDelivery, NotificationSetting, Trip, User
 from app.notify import dispatcher, senders
 
@@ -29,6 +31,8 @@ def kakao_env(monkeypatch):
 @pytest.fixture()
 def outbox(monkeypatch):
     sent = []
+    monkeypatch.setenv("MAIL_USERNAME", "sender@example.invalid")
+    monkeypatch.setenv("MAIL_PASSWORD", "test-only")
     monkeypatch.setattr(senders, "send_email", lambda to, subject, body, link=None: sent.append(("email", to, subject)) or "ok")
     monkeypatch.setattr(senders, "send_kakao", lambda db, user, title, body, link=None: sent.append(("kakao", user.kakao_id, title)) or "ok")
     return sent
@@ -37,7 +41,7 @@ def outbox(monkeypatch):
 def kakao_login(client):
     r = client.get("/api/auth/kakao/login?next=/trips/1", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"].startswith("https://kauth.kakao.com/oauth/authorize")
-    assert "talk_message" in r.headers["location"]
+    assert "scope=" not in r.headers["location"]
     state = r.cookies["ar_kakao_state"].split(".")[0]
     return client.get(f"/api/auth/kakao/callback?code=good-code&state={state}", follow_redirects=False)
 
@@ -74,7 +78,7 @@ def test_kakao_open_redirect_blocked(client, kakao_env):
     r = client.get("/api/auth/kakao/login?next=//evil.example.com", follow_redirects=False)
     state = r.cookies["ar_kakao_state"].split(".")[0]
     r = client.get(f"/api/auth/kakao/callback?code=good-code&state={state}", follow_redirects=False)
-    assert r.headers["location"] == "http://localhost:5173/"
+    assert r.headers["location"] == "http://localhost:5173/#login"
 
 
 def test_kakao_relogin_same_user(client, kakao_env):
@@ -82,6 +86,37 @@ def test_kakao_relogin_same_user(client, kakao_env):
     kakao_login(client)
     with client.db() as db:
         assert len(db.scalars(select(User)).all()) == 1
+
+
+def test_team_kakao_login_reports_missing_secret_and_succeeds_with_it(client, kakao_env, monkeypatch):
+    monkeypatch.setattr(kakao, "exchange_code", exchange_kakao_code)
+
+    class TokenResponse:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    def grant_token(url, *, data, timeout):
+        assert url == kakao.TOKEN
+        assert data["redirect_uri"] == kakao_env["KAKAO_REDIRECT_URI"]
+        if data.get("client_secret") != "test-secret":
+            return TokenResponse(401, {"error_code": "KOE010", "error_description": "private provider details"})
+        return TokenResponse(200, KAKAO_TOKENS)
+
+    monkeypatch.setattr(kakao.requests, "post", grant_token)
+    monkeypatch.delenv("KAKAO_CLIENT_SECRET", raising=False)
+    failed = kakao_login(client)
+    message = parse_qs(urlsplit(failed.headers["location"]).query)["login_error"][0]
+    assert "KOE010" in message and "KAKAO_CLIENT_SECRET" in message
+    assert "private provider details" not in message
+    assert client.get("/api/auth/me").status_code == 401
+
+    monkeypatch.setenv("KAKAO_CLIENT_SECRET", "test-secret")
+    assert kakao_login(client).headers["location"] == "http://localhost:5173/trips/1"
+    assert client.get("/api/auth/me").json()["auth_provider"] == "kakao"
 
 
 # ---------------------------------------------------------------- 로그인 방식별 알림
@@ -105,6 +140,19 @@ def test_google_user_without_verified_email_has_no_channel(client, outbox):
     client.post("/api/auth/google", json={"credential": "unverified-email"})
     assert client.get("/api/auth/me").json()["notify_channel"] is None
     assert client.post("/api/notifications/test").status_code == 502
+
+
+def test_missing_smtp_uses_the_inbox(client, monkeypatch):
+    monkeypatch.delenv("MAIL_USERNAME", raising=False)
+    monkeypatch.delenv("MAIL_PASSWORD", raising=False)
+    user = client.post("/api/auth/google", json={"credential": "good-token"}).json()
+    assert user["notify_channel"] is None
+    trip_id = add_trip(client, user["user_id"])
+    response = client.post("/api/notifications", json={
+        "trip_id": trip_id, "notification_type": "checkin", "receive_consent": True,
+    })
+    assert response.status_code == 201
+    assert response.json()["delivery_method"] == "in_app"
 
 
 # ---------------------------------------------------------------- 알림 신청 (UC-04)
@@ -179,6 +227,8 @@ def test_dispatcher_skips_disabled_and_too_late(client, outbox):
 
 
 def test_dispatcher_records_failure(client, monkeypatch):
+    monkeypatch.setenv("MAIL_USERNAME", "sender@example.invalid")
+    monkeypatch.setenv("MAIL_PASSWORD", "test-only")
     uid = client.post("/api/auth/google", json={"credential": "good-token"}).json()["user_id"]
     nid = _due_setting(client, uid)
 

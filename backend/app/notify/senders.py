@@ -34,7 +34,7 @@ def channel_for(user: User) -> str | None:
     """로그인 방식으로 전달 방식을 정한다. 보낼 수단이 없으면 None."""
     if user.auth_provider == "kakao":
         return "kakao" if user.kakao_token and user.kakao_token.can_send_talk() else None
-    return "email" if user.email else None
+    return "email" if user.email and settings.get("MAIL_USERNAME") and settings.get("MAIL_PASSWORD") else None
 
 
 def send_email(to: str, subject: str, body: str, link: str | None = None) -> str:
