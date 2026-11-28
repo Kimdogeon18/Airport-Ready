@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from . import settings
+from .ai_seats import router as ai_seats_router
 from .api import airports, departure, flights
 from .auth import router as auth_router
 from .notify.router import router as notification_router
@@ -66,3 +67,4 @@ app.include_router(flights.router)
 app.include_router(airports.router)
 app.include_router(seatmap_router)
 app.include_router(trips_router)
+app.include_router(ai_seats_router)  # 실험: Claude API 로 좌석 추천 계산

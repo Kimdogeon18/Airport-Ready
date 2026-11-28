@@ -4,6 +4,7 @@ pymysql==1.1.1
 cryptography==50.0.2
 python-dotenv==1.0.1
 requests==2.34.2
+anthropic==2.14.0
 fastapi==0.165.0
 starlette==1.10.0
 uvicorn==0.34.0
