@@ -11,6 +11,7 @@ Gmail (구글 로그인 사용자)
 """
 import json
 import smtplib
+import ssl
 from email.message import EmailMessage
 from email.utils import formataddr
 
@@ -34,7 +35,7 @@ def channel_for(user: User) -> str | None:
     """로그인 방식으로 전달 방식을 정한다. 보낼 수단이 없으면 None."""
     if user.auth_provider == "kakao":
         return "kakao" if user.kakao_token and user.kakao_token.can_send_talk() else None
-    return "email" if user.email else None
+    return "email" if user.email and settings.get("MAIL_USERNAME") and settings.get("MAIL_PASSWORD") else None
 
 
 def send_email(to: str, subject: str, body: str, link: str | None = None) -> str:
@@ -50,7 +51,7 @@ def send_email(to: str, subject: str, body: str, link: str | None = None) -> str
     port = int(settings.get("MAIL_SMTP_PORT", "587"))
     try:
         with smtplib.SMTP(host, port, timeout=TIMEOUT) as s:
-            s.starttls()
+            s.starttls(context=ssl.create_default_context())
             s.login(username, password)
             s.send_message(msg)
     except smtplib.SMTPAuthenticationError:
@@ -85,6 +86,9 @@ def send_kakao(db: Session, user: User, title: str, body: str, link: str | None 
         raise SendError(f"카카오 연결 실패: {type(e).__name__}") from None
     if r.status_code != 200 or r.json().get("result_code") != 0:
         code = r.json().get("code") if r.headers.get("content-type", "").startswith("application/json") else None
+        if code == -501:
+            raise SendError("카카오톡에서 이 계정의 메시지 발송을 허용하지 않았어요. "
+                            "휴대폰 카카오톡에서 사용하는 계정과 카카오톡 이용 상태를 확인해 주세요. (-501)")
         raise SendError(f"카카오톡 전송 실패 ({r.status_code}, code {code})")
     return "카카오톡 나에게 보내기 성공"
 

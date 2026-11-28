@@ -1,0 +1,171 @@
+.cabin-viewer {
+  --seat-sign: #ffc400;
+  --seat-sign-ink: #382900;
+  --seat-border: #99a9b9;
+  min-width: 0;
+}
+
+.cabin-viewer [data-cabin="F"] { --seat-border: #8b54b0; }
+.cabin-viewer [data-cabin="C"] { --seat-border: #477fbb; }
+.cabin-viewer [data-cabin="V"] { --seat-border: #147b72; }
+
+.cabin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.cabin-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; color: var(--muted); font-size: 12px; }
+.cabin-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.cabin-legend span::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--seat-border);
+  border-radius: 4px;
+  background: #fff;
+}
+.cabin-legend .cabin-legend-recommended::before { border-color: var(--seat-sign); background: var(--seat-sign); }
+.cabin-legend .cabin-legend-candidate::before { border-color: #ce9d08; background: #fff0ad; }
+.cabin-feature-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0; margin: 0 0 10px; list-style: none; font-size: 12px; }
+.cabin-feature-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.cabin-toolbar label.cabin-highlight { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cabin-highlight select { min-width: 102px; }
+
+.cabin-viewer-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 240px);
+  gap: 12px;
+  align-items: start;
+}
+
+.cabin-scroll {
+  max-height: 475px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f3f7fc;
+}
+
+.cabin-fuselage {
+  display: grid;
+  grid-template-columns: minmax(230px, max-content);
+  gap: 4px;
+  width: max-content;
+  max-width: none;
+  margin: 0 auto 12px;
+  padding: 23px 11px 22px;
+  border: 2px solid #bdcad8;
+  border-radius: 50% 50% 28px 28px / 52px 52px 28px 28px;
+  background: #fff;
+}
+.cabin-fuselage:last-child { margin-bottom: 0; }
+.cabin-nose, .cabin-class {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.cabin-nose { margin-bottom: 13px; }
+.cabin-class { grid-column: 1; margin-top: 4px; padding: 6px 0 3px; border-top: 1px dashed var(--line); }
+
+.cabin-row {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 25px;
+  gap: 4px;
+  align-items: center;
+}
+.cabin-row-number { color: var(--muted); text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cabin-row-seats { display: flex; justify-content: center; gap: clamp(9px, 1.5vw, 16px); }
+.cabin-seat-group { display: flex; gap: 3px; }
+.cabin-seat {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(23px, 3.5vw, 28px);
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--seat-border);
+  border-radius: 6px 6px 4px 4px;
+  background: white;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+.cabin-seat-gap { visibility: hidden; }
+.cabin-seat:not(.cabin-seat-gap):hover { background: #e8f2ff; }
+.cabin-seat[data-candidate] { border-color: #ce9d08; background: #fff0ad; color: var(--seat-sign-ink); }
+.cabin-seat[data-emphasized], .cabin-seat[data-recommended] {
+  border-color: var(--seat-sign);
+  background: var(--seat-sign);
+  color: var(--seat-sign-ink);
+}
+.cabin-seat:has(.cabin-seat-markers) { grid-template-rows: 1fr 10px; }
+.cabin-seat-markers { display: flex; justify-content: center; align-items: flex-end; width: 100%; }
+.cabin-seat-markers svg { flex: 0 1 9px; min-width: 0; }
+.cabin-seat[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
+.cabin-seat-exit {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b02a25;
+}
+.cabin-seat[data-recommended]::after {
+  content: attr(data-recommended);
+  position: absolute;
+  left: 1px;
+  top: 0;
+  font-size: 8px;
+}
+
+.cabin-facilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 4px; padding: 3px 0; }
+.cabin-facilities > div { display: flex; flex-wrap: wrap; gap: 2px; align-items: start; }
+.cabin-facilities > div:nth-child(2) { justify-content: center; }
+.cabin-facilities > div:last-child { justify-content: flex-end; }
+.cabin-facility {
+  padding: 1px 4px;
+  border: 1px solid #adbfce;
+  border-radius: 4px;
+  color: #41556a;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cabin-facility[data-facility^="lavatory"] { border-color: #8fb2d7; color: #275888; }
+.cabin-facility[data-facility="exit"] { border-color: #a82922; background: #a82922; color: white; }
+.cabin-facility[data-facility="overwing_exit"] { border-color: #a82922; color: #a82922; }
+
+.cabin-seat-details {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.cabin-seat-details h4 { margin: 0 0 8px; font-size: 14px; }
+.cabin-seat-details .field-help { margin: 0; }
+.cabin-seat-detail-heading { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.cabin-seat-detail-heading strong { padding: 2px 7px; border-radius: 5px; color: var(--seat-sign-ink); background: var(--seat-sign); font-size: 21px; }
+.cabin-seat-details dl { display: grid; gap: 8px; margin: 12px 0 0; font-size: 13px; }
+.cabin-seat-details dl div { display: grid; grid-template-columns: 5.2em 1fr; gap: 5px; }
+.cabin-seat-details dt { color: var(--muted); }
+.cabin-seat-details dd { margin: 0; }
+
+@media (max-width: 680px) {
+  .cabin-toolbar { gap: 6px 10px; }
+  .cabin-viewer-content { grid-template-columns: minmax(0, 1fr); }
+  .cabin-scroll { max-height: min(450px, 56svh); padding: 8px; overscroll-behavior-inline: contain; }
+  .cabin-fuselage { padding-inline: 6px; }
+  .cabin-row { grid-template-columns: 18px minmax(0, 1fr) 18px; }
+  .cabin-seat { width: 30px; height: 34px; font-size: 12px; }
+  .cabin-seat-details { order: -1; }
+  .cabin-seat-details dl { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  .cabin-seat-details dl div { grid-template-columns: auto 1fr; }
+}

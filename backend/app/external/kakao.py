@@ -8,6 +8,9 @@
 
 KAKAO_JAVASCRIPT_KEY 는 화면(프론트엔드)에서 지도를 그릴 때 쓴다. 서버에서는 쓰지 않는다.
 """
+from math import ceil
+from urllib.parse import urlsplit
+
 import requests
 
 from .common import TIMEOUT, ExternalApiError, key
@@ -35,6 +38,45 @@ def search_place(query: str, size: int = 5) -> list[dict]:
 def search_address(query: str) -> list[dict]:
     """주소로 좌표 찾기."""
     return _get(f"{LOCAL}/address.json", {"query": query})["documents"]
+
+
+def transit_step(properties: dict) -> dict:
+    stops = [stop["name"] for stop in properties.get("stops") or [] if stop.get("name")]
+    lines = [vehicle["name"] for vehicle in properties.get("vehicles") or [] if vehicle.get("name")]
+    seconds = properties.get("time")
+    return {
+        "mode": properties.get("type"),
+        "guidance": properties.get("guidance"),
+        "lines": list(dict.fromkeys(lines)),
+        "board_at": stops[0] if stops else None,
+        "exit_at": stops[-1] if len(stops) > 1 else None,
+        "minutes": ceil(seconds / 60) if isinstance(seconds, (int, float)) and seconds > 0 else None,
+    }
+
+
+def transit_route(origin: tuple[float, float], destination: tuple[float, float]) -> dict:
+    data = _get("https://dapi.kakao.com/v2/routing/publictraffic", {
+        "start_x": origin[0],
+        "start_y": origin[1],
+        "end_x": destination[0],
+        "end_y": destination[1],
+    })
+    routes = [route for route in data.get("routes", []) if (route.get("properties") or {}).get("totalTime", 0) > 0]
+    if not routes:
+        raise ExternalApiError("No public transit route returned")
+    fastest = min(routes, key=lambda route: route["properties"]["totalTime"])
+    summary = fastest["properties"]
+    landing = (data.get("properties") or {}).get("landingURL") or ""
+    url = urlsplit(landing)
+    return {
+        "duration_min": ceil(summary["totalTime"] / 60),
+        "transfers": summary.get("transfers"),
+        "steps": [
+            transit_step(step["properties"]) for step in fastest.get("steps") or []
+            if step.get("properties")
+        ],
+        "map_url": landing if url.scheme == "https" and url.netloc == "map.kakao.com" else None,
+    }
 
 
 def car_route(origin: tuple[float, float], destination: tuple[float, float], departure_time: str | None = None) -> dict:

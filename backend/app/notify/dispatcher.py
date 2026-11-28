@@ -32,7 +32,10 @@ def _send(db: Session, setting: NotificationSetting, event_key: str, extra: dict
         return None
     user = setting.trip.user
     try:
-        method, result = send_to_user(db, user, content["title"], content["body"], content["link"])
+        if setting.delivery_method == "in_app":
+            result = "앱에서 확인 가능"
+        else:
+            _, result = send_to_user(db, user, content["title"], content["body"], content["link"])
         delivery.record_result({"delivery_status": "sent", "result_message": result})
     except SendError as e:
         delivery.record_result({"delivery_status": "failed", "result_message": str(e)})

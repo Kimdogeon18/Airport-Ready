@@ -1,0 +1,114 @@
+.flight-result-list { display: grid; gap: 24px; }
+
+.flight-ticket {
+  --ticket-accent: #294581;
+  --ticket-tint: #eff5ff;
+  --ticket-line: #cdd9ec;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(216px, 26%);
+  overflow: hidden;
+  border: 1px solid var(--ticket-line);
+  border-top: 4px solid var(--ticket-accent);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 14px #152c500d;
+}
+
+.flight-ticket[data-airline='TW'] {
+  --ticket-accent: #766040;
+  --ticket-tint: #faf6ec;
+  --ticket-line: #e2d8c5;
+}
+
+.flight-ticket[data-airline='YP'] {
+  --ticket-accent: #ad4216;
+  --ticket-tint: #fff4ed;
+  --ticket-line: #ecd2c4;
+}
+
+.flight-ticket-main,
+.flight-ticket-stub { min-width: 0; padding: clamp(18px, 3vw, 32px); }
+
+.flight-result-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+
+.flight-ticket-airline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.flight-ticket-airline img { display: block; width: 144px; height: 28px; object-fit: contain; }
+.flight-ticket-airline h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.flight-result-heading > span { font-size: 13px; font-weight: 650; color: var(--muted); }
+
+.flight-result-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(32px, .65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(10px, 3vw, 30px);
+  margin-block: 22px;
+}
+
+.flight-ticket-airport { display: grid; align-content: start; gap: 3px; overflow-wrap: anywhere; }
+.flight-ticket-airport:last-child { text-align: end; }
+.flight-ticket-airport > span:first-child { color: var(--muted); font-size: 13px; }
+.flight-ticket-airport strong { color: var(--ink); font-size: clamp(32px, 5vw, 60px); line-height: 1; font-weight: 780; }
+.flight-ticket-airport > span:last-child { font-size: 14px; font-weight: 600; }
+
+.flight-ticket-connector { display: flex; align-items: center; gap: 8px; color: var(--ticket-accent); }
+.flight-ticket-connector::before, .flight-ticket-connector::after { content: ''; flex: 1; border-top: 1px dashed var(--ticket-accent); opacity: .5; }
+.flight-ticket-connector svg { transform: rotate(45deg); }
+
+.flight-result-details, .flight-ticket-boarding { display: grid; gap: 12px 20px; margin: 0; }
+.flight-result-details { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); padding-top: 16px; border-top: 1px solid var(--line); }
+.flight-ticket :is(dt, dd) { overflow-wrap: anywhere; }
+.flight-ticket dt { font-size: 13px; color: var(--muted); }
+.flight-ticket dd { margin: 3px 0 0; font-size: 17px; font-weight: 680; font-variant-numeric: tabular-nums; }
+
+.flight-ticket-stub {
+  position: relative;
+  display: grid;
+  align-content: center;
+  border-inline-start: 1px dashed var(--ticket-line);
+  background: var(--ticket-tint);
+}
+
+.flight-ticket-stub::before,
+.flight-ticket-stub::after {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: -9px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--ticket-line);
+  border-radius: 50%;
+  background: white;
+  content: '';
+}
+
+.flight-ticket-stub::before { top: -11px; }
+.flight-ticket-stub::after { bottom: -9px; }
+.flight-ticket-boarding { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.flight-ticket-boarding .flight-ticket-number, .flight-ticket-boarding .flight-ticket-counter { grid-column: 1 / -1; }
+.flight-ticket-number dd { color: var(--ticket-accent); font-size: clamp(25px, 3vw, 34px); line-height: 1.15; }
+
+.flight-result-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.flight-result-footer .actions { margin-top: 0; }
+.flight-result-source { display: grid; gap: 3px; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 680px) {
+  .flight-ticket { grid-template-columns: minmax(0, 1fr); }
+  .flight-ticket-main, .flight-ticket-stub { padding: 16px; }
+  .flight-ticket-airline img { width: 104px; height: 22px; }
+  .flight-ticket-airline h2 { font-size: 14px; }
+  .flight-result-route { margin-block: 17px; }
+  .flight-ticket-airport > span:last-child { font-size: 13px; }
+  .flight-result-details { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; }
+  .flight-ticket-stub { border-inline-start: 0; border-top: 1px dashed var(--ticket-line); }
+  .flight-ticket-stub::before, .flight-ticket-stub::after { inset-block: -9px auto; }
+  .flight-ticket-stub::after { inset-inline: auto -9px; }
+  .flight-ticket-boarding .flight-ticket-number, .flight-ticket-boarding .flight-ticket-counter { grid-column: auto; }
+  .flight-ticket-boarding .flight-ticket-number dd { font-size: 20px; }
+  .flight-result-footer .actions, .flight-result-footer .actions .button { width: 100%; }
+}

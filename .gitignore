@@ -11,6 +11,7 @@ client.cnf
 __pycache__/
 *.pyc
 .venv/
+backend/.python-runtime/
 venv/
 
 # 편집기·OS
@@ -18,6 +19,3 @@ venv/
 .idea/
 Thumbs.db
 .DS_Store
-
-# 팀 공용 API 키 파일 (비공개 저장소에만 둔다)
-!backend/api.env

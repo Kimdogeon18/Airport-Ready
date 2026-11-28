@@ -23,7 +23,9 @@ parkingOccupiedSpace, parkingTotalSpace, sysGetdate·sysGettime
 from .common import all_pages, data_go_kr, items
 
 KEY = "DATA_GO_KR_KEY_KAC"
+AIRCRAFT_KEY = "DATA_GO_KR_KEY_KAC_AIRCRAFT"
 BASE = "https://apis.data.go.kr/B551178"
+V2_SECURITY_AIRPORTS = {"PUS", "TAE", "CJJ"}
 
 
 def realtime_flights(flight_id: str | None = None, airport_code: str | None = None,
@@ -45,6 +47,16 @@ def realtime_flights(flight_id: str | None = None, airport_code: str | None = No
     return all_pages(f"{BASE}/flight-search/info", KEY, params)
 
 
+def aircraft_status(day: str, flight_id: str, airport_code: str) -> list[dict]:
+    """해당 날짜와 공항의 실시간 기종·기체 등록번호를 조회한다."""
+    return all_pages(f"{BASE}/flight-aircraft-status/info", AIRCRAFT_KEY, {
+        "schStTime": day + "0000",
+        "schEdTime": day + "2359",
+        "schFln": flight_id,
+        "schAirCode": airport_code,
+    })
+
+
 def schedule(date: str, dep_airport: str | None = None, arr_airport: str | None = None,
              flight_num: str | None = None, domestic: bool = True) -> list[dict]:
     """정기편 시간표. date 는 "YYYYMMDD"."""
@@ -60,13 +72,15 @@ def schedule(date: str, dep_airport: str | None = None, arr_airport: str | None 
 
 def process_time(airport_code: str | None = None) -> list[dict]:
     """국내선 구간별 평균 소요시간(초). airport_code 로 거른다(예: "GMP")."""
-    rows = items(data_go_kr(f"{BASE}/airport-process-time/v1", KEY))
+    version = "v2" if (airport_code or "").upper() in V2_SECURITY_AIRPORTS else "v1"
+    rows = items(data_go_kr(f"{BASE}/airport-process-time/{version}", KEY))
     return [r for r in rows if not airport_code or r.get("IATA_APCD") == airport_code.upper()]
 
 
 def congestion(airport_code: str | None = None) -> list[dict]:
     """국내선 구간별 혼잡 단계."""
-    rows = items(data_go_kr(f"{BASE}/airport-congestion/v1", KEY))
+    version = "v2" if (airport_code or "").upper() in V2_SECURITY_AIRPORTS else "v1"
+    rows = items(data_go_kr(f"{BASE}/airport-congestion/{version}", KEY))
     return [r for r in rows if not airport_code or r.get("IATA_APCD") == airport_code.upper()]
 
 

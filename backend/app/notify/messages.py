@@ -24,7 +24,7 @@ def local(dt: datetime | None, trip: Trip) -> str:
 
 
 def trip_link(trip: Trip) -> str:
-    return settings.get("FRONTEND_URL", "http://localhost:5173").rstrip("/") + f"/trips/{trip.trip_id}"
+    return settings.get("FRONTEND_URL", "http://localhost:5173").rstrip("/") + "/#inbox"
 
 
 def checkin_open_at(trip: Trip) -> datetime | None:
@@ -46,7 +46,8 @@ def build(setting: NotificationSetting, extra: dict | None = None) -> dict:
         body = f"출발 {dep} ({where})\n지금 체크인하면 원하는 좌석을 고르기 쉬워요."
     elif t == "departure":
         plan = trip.travel_plan
-        leave = local(plan.recommended_leave_at, trip) if plan and plan.recommended_leave_at else None
+        leave_at = plan.recommended_leave_at if plan and plan.recommended_leave_at else setting.scheduled_at
+        leave = local(leave_at, trip) if leave_at else None
         title = f"🚗 {fn} 출발할 시간이에요"
         body = (f"권장 출발 {leave}, " if leave else "") + f"항공편 출발 {dep} ({where})"
     elif t == "flight_change":
