@@ -390,10 +390,9 @@ export default function SeatRecommendation({ layout, common = false }) {
           )}
         </section>
       )}
-      {!common && outcome?.result && (
-        <SeatMap layout={layout} cabin={cabin} example={outcome.result.example} candidates={outcome.result.eligible} />
-      )}
-      {!common && !outcome && size > 1 && preview && <SeatMap layout={layout} cabin={cabin} candidates={preview.eligible} />}
+      <h3>{layout.title} 전체 좌석표</h3>
+      <SeatMap layout={layout} recommendationCabin={cabin} example={outcome?.result?.example}
+        candidates={outcome?.result?.eligible ?? (!outcome && size > 1 ? preview?.eligible : undefined)} />
     </Panel>
   )
 }

@@ -14,9 +14,11 @@ notification_type: checkin(온라인 체크인 시작) · departure(권장 출�
 seat_reminder=출발 24시간 전. scheduled_at 을 직접 주면 그 시각(UTC).
 """
 from datetime import date, datetime, time, timedelta, timezone
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
@@ -33,6 +35,9 @@ from . import messages
 from .senders import SendError, channel_for, send_to_user
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
+TEST_SEND_WINDOW = 60
+TEST_SEND_LIMIT = 30
+_test_send_lock = Lock()
 
 
 class NotificationIn(BaseModel):
@@ -260,7 +265,20 @@ def disable(nid: int, user: User = Depends(current_user), db: Session = Depends(
 
 
 @router.post("/test")
-def send_test(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def send_test(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    with _test_send_lock:
+        now = monotonic()
+        recent = {
+            user_id: sent_at
+            for user_id, sent_at in getattr(request.app.state, "test_send_times", {}).items()
+            if now - sent_at < TEST_SEND_WINDOW
+        }
+        if user.user_id in recent or len(recent) >= TEST_SEND_LIMIT:
+            raise HTTPException(429, "1분 후 테스트 알림을 다시 보내 주세요.",
+                                headers={"Retry-After": str(TEST_SEND_WINDOW)})
+        recent[user.user_id] = now
+        request.app.state.test_send_times = recent
+
     try:
         method, result = send_to_user(db, user, "✈️ Airport Ready 테스트 알림",
                                       "알림이 잘 도착했어요. 출발·체크인 알림도 이렇게 받아요.")

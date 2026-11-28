@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { fetchFlights, matchingFlight } from '../flightApi.js'
 import Panel from '../components/Panel.jsx'
 import AirportCheckIn from './AirportCheckIn.jsx'
 import AirportFloorMap from './AirportFloorMap.jsx'
@@ -24,9 +25,39 @@ function OfficialLink({ href, children, secondary = false }) {
   )
 }
 
-export default function AirportFacility({ flight, search, facility }) {
+export default function AirportFacility({ flight, search, facility, onFlightUpdate }) {
   const [floorPlanFailed, setFloorPlanFailed] = useState(false)
   const [mapZoomed, setMapZoomed] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshMessage, setRefreshMessage] = useState('')
+  const refreshRequest = useRef(null)
+  useEffect(() => () => refreshRequest.current?.abort(), [])
+
+  async function refreshAssignment() {
+    if (refreshRequest.current) return
+    const controller = new AbortController()
+    refreshRequest.current = controller
+    setRefreshing(true)
+    setRefreshMessage('')
+    try {
+      const { data } = await fetchFlights(flight.flight_number, search.departure_date, controller.signal)
+      if (!data) throw new Error('Flight refresh failed')
+      const latest = matchingFlight(data.flights, flight)
+      if (!latest) {
+        setRefreshMessage('같은 항공편의 배정을 확인하지 못했어요. 항공편을 다시 조회해 주세요.')
+        return
+      }
+      onFlightUpdate(flight, latest)
+      setRefreshMessage(latest.gate ? `탑승구 ${latest.gate}번을 확인했어요. 현장 전광판도 확인해 주세요.`
+        : latest.source === 'schedule' ? '정기 시간표만 제공되는 날짜예요. 출발 당일 배정을 다시 확인하세요.'
+          : '현재 운항 정보에 탑승구 번호가 없어요. 공식 출발편 안내를 확인해 주세요.')
+    } catch {
+      if (!controller.signal.aborted) setRefreshMessage('운항 정보를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.')
+    } finally {
+      refreshRequest.current = null
+      if (!controller.signal.aborted) setRefreshing(false)
+    }
+  }
   const airport = flight && airportGuideFor(flight)
   const assignments = airportAssignments(flight)
   const assignment = assignments[facility]
@@ -52,8 +83,17 @@ export default function AirportFacility({ flight, search, facility }) {
               {assignment ? (
                 <p className="airport-assignment">{assignment}</p>
               ) : (
-                <p className="muted">조회 결과에 배정 정보가 없어요. 항공사나 공항 전광판에서 확인하세요.</p>
+                <p className="muted">{flight.source === 'schedule'
+                  ? '현재 정기 스케줄만 확인돼요. 출발 당일 탑승구 배정을 확인하세요.'
+                  : '조회 결과에 배정 정보가 없어요. 항공사나 공항 전광판에서 확인하세요.'}</p>
               )}
+              {airport.departures && <OfficialLink href={airport.departures} secondary>공항 실시간 출발편 확인</OfficialLink>}
+              {search?.departure_date && onFlightUpdate && (
+                <button className="button secondary" type="button" disabled={refreshing} onClick={refreshAssignment}>
+                  {refreshing ? '배정 확인 중…' : '탑승구 배정 다시 확인'}
+                </button>
+              )}
+              {refreshMessage && <p role="status">{refreshMessage}</p>}
               {airport.boardingLocation === '탑승동' && (
                 <p className="muted">제1여객터미널에서 출국 수속을 마친 뒤 셔틀트레인으로 탑승동으로 이동하세요.</p>
               )}
@@ -63,7 +103,8 @@ export default function AirportFacility({ flight, search, facility }) {
           {showIndoorMap ? (
             <AirportIndoorMap airport={airport} facility={facility} flight={flight} />
           ) : !isIncheon && airport.map ? (
-            <AirportFloorMap airport={airport} facility={facility} flight={flight} />
+            <AirportFloorMap key={[flight.departure_airport, airport.flightType, flight.gate, flight.operating_flight, flight.airline, facility].join(':')}
+              airport={airport} facility={facility} flight={flight} />
           ) : airport.map ? (
             <Panel title={floorPlan ? `${airport.location} 3층 ${securityMap ? '출국장 위치' : '안내도'}` : '공항 지도와 시설 정보'}>
               {floorPlan && !floorPlanFailed && (

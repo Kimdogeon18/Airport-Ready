@@ -43,10 +43,14 @@ def _config() -> tuple[str, str]:
     return key, redirect
 
 
-def authorize_url(state: str) -> str:
+def authorize_url(state: str, *, request_talk: bool = False, force_login: bool = False) -> str:
     key, redirect = _config()
-    return AUTHORIZE + "?" + urlencode({"response_type": "code", "client_id": key, "redirect_uri": redirect,
-                                        "state": state})
+    params = {"response_type": "code", "client_id": key, "redirect_uri": redirect, "state": state}
+    if request_talk:
+        params["scope"] = "talk_message"
+    if force_login:
+        params["prompt"] = "login"
+    return AUTHORIZE + "?" + urlencode(params)
 
 
 def _post_token(data: dict) -> dict:

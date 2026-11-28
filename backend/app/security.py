@@ -76,7 +76,7 @@ def domestic_security_status(code):
     congestion, process_time = (row or {} for row in rows)
     level_at = clock(congestion.get("PRC_HR"))
     duration_at = clock(process_time.get("PRC_HR"))
-    operating = str(process_time.get("OPR_STS_CD", "")) == "1"
+    operating = {"0": False, "1": True}.get(str(process_time.get("OPR_STS_CD", "")))
     stages = []
     for stage, field in KAC_STAGES:
         level = nonnegative_integer(congestion.get(f"CGDR_{field}_LVL")) if level_at else None
@@ -87,7 +87,7 @@ def domestic_security_status(code):
     if not has_levels and not has_durations:
         if any(row is None for row in rows):
             raise ExternalApiError("Domestic security measurements unavailable")
-        return {"status": "unavailable", "source": "kac", "observed_at": duration_at or level_at}
+        return {"status": "unavailable", "source": "kac", "observed_at": duration_at or level_at, "operating": operating}
 
     return {
         "status": "ok",
@@ -96,6 +96,7 @@ def domestic_security_status(code):
         "observed_at": level_at if has_levels else duration_at,
         "level_observed_at": level_at if has_levels else None,
         "duration_observed_at": duration_at if has_durations else None,
+        "operating": operating,
         "stages": stages,
     }
 

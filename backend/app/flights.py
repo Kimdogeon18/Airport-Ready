@@ -1,6 +1,7 @@
 from datetime import date, datetime
 import re
 
+from . import settings
 from .external import iiac, kac
 from .external.common import ExternalApiError
 from .time_utils import KOREA_TIME, clock
@@ -101,6 +102,43 @@ def schedule_result(row, departure_date, domestic):
     )
 
 
+def attach_kac_aircraft(flights, day):
+    rows_by_flight = {}
+    for flight in flights:
+        number = flight["flight_number"]
+        departure = flight["departure_airport"]
+        if departure == "ICN" or not flight.get("scheduled_departure") or not flight.get("arrival_airport"):
+            continue
+        if (departure, number) not in rows_by_flight:
+            try:
+                rows_by_flight[departure, number] = kac.aircraft_status(day, number, departure)
+            except (ExternalApiError, ValueError, KeyError, TypeError):
+                rows_by_flight[departure, number] = None
+        rows = rows_by_flight[departure, number]
+        flight["aircraft_lookup_status"] = "unavailable" if rows is None else "not_provided"
+        scheduled = day + flight["scheduled_departure"].replace(":", "")
+        matches = {
+            (
+                str(row.get("icaoApmCd") or "").strip().upper(),
+                str(row.get("aplRegNo") or "").strip().upper(),
+                str(row.get("gate") or "").strip(),
+            )
+            for row in rows or []
+            if row.get("io") == "O"
+            and row.get("cdsrYn") != "Y"
+            and row.get("airport") == departure
+            and row.get("city") == flight["arrival_airport"]
+            and str(row.get("std")) == scheduled
+            and flight_key(str(row.get("airFln") or "")) == flight_key(number)
+        }
+        if len(matches) == 1:
+            for field, value in zip(("aircraft_type", "aircraft_registration", "gate"), matches.pop()):
+                if value and not flight.get(field):
+                    flight[field] = value
+        if flight.get("aircraft_type") or flight.get("aircraft_registration"):
+            flight["aircraft_lookup_status"] = "available"
+
+
 def find_flights(flight_number: str, departure_date: date) -> list[dict]:
     today = datetime.now(KOREA_TIME).date()
     day = departure_date.strftime("%Y%m%d")
@@ -141,4 +179,12 @@ def find_flights(flight_number: str, departure_date: date) -> list[dict]:
 
     if not candidates and provider_failed:
         raise ExternalApiError("Flight providers unavailable")
-    return list(candidates.values())
+    flights = list(candidates.values())
+    for flight in flights:
+        if flight["departure_airport"] != "ICN":
+            flight["aircraft_lookup_status"] = (
+                "not_configured" if not settings.get(kac.AIRCRAFT_KEY) else "outside_window"
+            )
+    if 0 <= (departure_date - today).days <= 2 and settings.get(kac.AIRCRAFT_KEY):
+        attach_kac_aircraft(flights, day)
+    return flights

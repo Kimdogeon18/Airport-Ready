@@ -142,6 +142,7 @@ export default function App() {
     flight: { onResult: saveFlightSearch },
     result: { onSelect: selectFlight },
     seats: { onFlightUpdate: updateSelectedFlight },
+    'airport/gate': { onFlightUpdate: updateSelectedFlight },
     departure: { onCalculated: saveDeparturePlan },
     alerts: { recommendedLeaveAt },
     trips: { onOpen: openSavedFlight },

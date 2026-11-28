@@ -4,6 +4,16 @@ export function flightNumberKey(number) {
   return number.toUpperCase().replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1')
 }
 
+export function matchingFlight(flights, original) {
+  const matches = flights.filter((candidate) =>
+    flightNumberKey(candidate.flight_number) === flightNumberKey(original.flight_number)
+    && candidate.departure_airport === original.departure_airport
+    && candidate.arrival_airport === original.arrival_airport
+    && candidate.scheduled_departure === original.scheduled_departure,
+  )
+  return matches.length === 1 ? matches[0] : null
+}
+
 export async function fetchFlights(number, date, signal) {
   const query = new URLSearchParams({ flight_number: number, departure_date: date })
   const request = () => fetch('/api/flights?' + query, { signal, cache: 'no-store' })

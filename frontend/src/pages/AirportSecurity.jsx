@@ -58,7 +58,7 @@ export default function AirportSecurity({ flight, airport }) {
   const [refreshing, setRefreshing] = useState(false)
   const refresh = useRef(null)
   const code = flight.departure_airport
-  const flightType = flight.flight_type
+  const flightType = airport.flightType
   const terminal = airport.terminal
   const available = code === 'ICN' ? Boolean(terminal) : Boolean(airport.map && flightType === 'domestic')
 
@@ -114,7 +114,7 @@ export default function AirportSecurity({ flight, airport }) {
 
   if (!available || result?.status === 'unsupported') {
     const message = code === 'ICN' ? '터미널이 확인되면 출국장 혼잡도를 볼 수 있어요.'
-      : airport.map && flightType === 'international' ? '이 공항의 국제선은 공개 혼잡도 데이터가 없어요.'
+      : airport.map && flightType === 'international' ? '연결된 한국공항공사 혼잡도 API는 국내선 수치만 제공해요. 아래 지도에서 국제선 보안검색장 위치를 확인하세요.'
         : airport.map ? '국내선 여부가 확인되면 보안검색 혼잡도를 볼 수 있어요.'
           : '이 공항의 혼잡도 데이터는 현재 제공하지 않아요.'
     return <Panel title="보안검색 혼잡도"><p className="muted">{message}</p></Panel>
@@ -140,7 +140,10 @@ export default function AirportSecurity({ flight, airport }) {
       </div>
       <div aria-busy={refreshing}>
         {!result && !failed && <p className="muted">공항 혼잡도를 불러오는 중이에요.</p>}
-        {result?.status === 'unavailable' && (
+        {result?.operating === false && (
+          <p className="muted">공항에서 소요시간을 미운영으로 표시하고 있어요.</p>
+        )}
+        {result?.status === 'unavailable' && result.operating !== false && (
           <p className="muted">{code === 'ICN' ? '현재 집계된 혼잡도 정보가 없어요.'
             : `공항에서 현재 집계한 국내선 혼잡도와 소요시간이 없어요.${observation ? ` (${observation} 응답 기준)` : ''}`}</p>
         )}
@@ -148,6 +151,11 @@ export default function AirportSecurity({ flight, airport }) {
         {hasData && result.source === 'kac' && <DomesticStages result={result} />}
         {hasData && <p className="muted">{code === 'ICN' ? '인천국제공항공사' : '한국공항공사'} 제공 · 공항 집계 시점의 현황</p>}
       </div>
+      {airport.domesticSecurity && (
+        <a className="button secondary" href={airport.domesticSecurity} target="_blank" rel="noreferrer">
+          공항 공식 출발장 소요시간
+        </a>
+      )}
     </Panel>
   )
 }

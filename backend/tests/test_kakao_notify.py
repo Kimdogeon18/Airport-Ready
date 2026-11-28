@@ -2,6 +2,7 @@
 카카오 로그인 + 로그인 방식별 알림(구글→Gmail, 카카오→카카오톡) 테스트. 외부 서버는 가짜로 바꾼다.
 """
 from datetime import timedelta
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -41,7 +42,8 @@ def outbox(monkeypatch):
 def kakao_login(client):
     r = client.get("/api/auth/kakao/login?next=/trips/1", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"].startswith("https://kauth.kakao.com/oauth/authorize")
-    assert "scope=" not in r.headers["location"]
+    params = parse_qs(urlsplit(r.headers["location"]).query)
+    assert "scope" not in params and "prompt" not in params
     state = r.cookies["ar_kakao_state"].split(".")[0]
     return client.get(f"/api/auth/kakao/callback?code=good-code&state={state}", follow_redirects=False)
 
@@ -86,6 +88,59 @@ def test_kakao_relogin_same_user(client, kakao_env):
     kakao_login(client)
     with client.db() as db:
         assert len(db.scalars(select(User)).all()) == 1
+
+
+def test_switching_kakao_accounts_requests_fresh_login(client, kakao_env, monkeypatch):
+    kakao_login(client)
+    first_account = client.get("/api/auth/me").json()["user_id"]
+
+    login = client.get("/api/auth/kakao/login?switch_account=true", follow_redirects=False)
+    params = parse_qs(urlsplit(login.headers["location"]).query)
+    assert params["prompt"] == ["login"]
+    assert "scope" not in params
+    monkeypatch.setattr(kakao, "fetch_profile", lambda access: {"id": "8080", "nickname": "다른 계정"})
+
+    callback = client.get("/api/auth/kakao/callback", params={"code": "good-code", "state": params["state"][0]},
+                          follow_redirects=False)
+
+    assert callback.headers["location"] == "http://localhost:5173/#login"
+    account = client.get("/api/auth/me").json()
+    assert account["user_id"] != first_account
+    assert account["display_name"] == "다른 계정"
+
+
+def test_existing_kakao_user_can_add_talk_consent(client, kakao_env, outbox, monkeypatch):
+    monkeypatch.setattr(kakao, "exchange_code", lambda code: {**KAKAO_TOKENS, "scope": "profile_nickname"})
+    kakao_login(client)
+    session_cookie = client.cookies["ar_session"]
+    assert client.get("/api/auth/me").json()["notify_channel"] is None
+
+    response = client.get("/api/auth/kakao/talk-consent", follow_redirects=False)
+    params = parse_qs(urlsplit(response.headers["location"]).query)
+    assert params["scope"] == ["talk_message"]
+    monkeypatch.setattr(kakao, "exchange_code", lambda code: KAKAO_TOKENS)
+    callback = client.get("/api/auth/kakao/callback", params={"code": "good-code", "state": params["state"][0]},
+                          follow_redirects=False)
+
+    assert callback.headers["location"] == "http://localhost:5173/#alerts"
+    assert client.cookies["ar_session"] == session_cookie
+    assert client.get("/api/auth/me").json()["notify_channel"] == "kakao"
+    assert client.post("/api/notifications/test").json()["delivery_method"] == "kakao"
+    assert outbox[0][:2] == ("kakao", "4242")
+
+
+def test_talk_consent_does_not_switch_to_a_different_kakao_account(client, kakao_env, monkeypatch):
+    kakao_login(client)
+    response = client.get("/api/auth/kakao/talk-consent", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    monkeypatch.setattr(kakao, "fetch_profile", lambda access: {"id": "different-account", "nickname": "다른 계정"})
+
+    callback = client.get("/api/auth/kakao/callback", params={"code": "good-code", "state": state}, follow_redirects=False)
+
+    assert "login_error" in parse_qs(urlsplit(callback.headers["location"]).query)
+    assert urlsplit(callback.headers["location"]).fragment == "alerts"
+    with client.db() as db:
+        assert [user.kakao_id for user in db.scalars(select(User))] == ["4242"]
 
 
 def test_team_kakao_login_reports_missing_secret_and_succeeds_with_it(client, kakao_env, monkeypatch):
@@ -253,6 +308,19 @@ def test_flight_change_notice(client, outbox):
 
 
 # ---------------------------------------------------------------- 카카오톡 실제 요청 모양 (네트워크 없이)
+
+def test_kakao_test_send_explains_when_account_cannot_use_talk(client, kakao_env, monkeypatch):
+    kakao_login(client)
+    response = SimpleNamespace(status_code=400, headers={"content-type": "application/json"},
+                               json=lambda: {"code": -501})
+    monkeypatch.setattr(senders.requests, "post", lambda *args, **kwargs: response)
+
+    result = client.post("/api/notifications/test")
+
+    assert result.status_code == 502
+    assert "카카오톡 이용 상태" in result.json()["detail"]
+    assert "-501" in result.json()["detail"]
+
 
 def test_send_kakao_refreshes_on_401(client, kakao_env, monkeypatch):
     kakao_login(client)

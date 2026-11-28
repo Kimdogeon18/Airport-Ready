@@ -3,6 +3,7 @@ import Icon from '../components/Icon.jsx'
 import Panel from '../components/Panel.jsx'
 import SaveTripButton from '../alerts/SaveTripButton.jsx'
 import { flightKey } from '../tripSession.js'
+import { airportGuideFor } from './airportDirectory.js'
 import './FlightResult.css'
 
 const sources = {
@@ -14,6 +15,7 @@ const sources = {
 
 function FlightDetails({ flight, searchedNumber, departureDate, ticket, onSelect }) {
   const airline = airlines.find(({ code }) => code === flight.flight_number.slice(0, 2))
+  const airport = airportGuideFor(flight)
   const details = [
     ['출발일', departureDate],
     ['예정 출발 · 한국시간', flight.scheduled_departure || '미확인'],
@@ -58,7 +60,7 @@ function FlightDetails({ flight, searchedNumber, departureDate, ticket, onSelect
         <div className="flight-ticket-stub">
           <dl className="flight-ticket-boarding">
             <div className="flight-ticket-number"><dt>항공편명</dt><dd>{searchedNumber || flight.flight_number}</dd></div>
-            <div><dt>출발 터미널</dt><dd>{flight.terminal || '미확인'}</dd></div>
+            <div><dt>출발 터미널</dt><dd>{flight.terminal || airport.location || '미확인'}</dd></div>
             <div><dt>탑승구</dt><dd>{flight.gate || '미확인'}</dd></div>
             <div className="flight-ticket-counter"><dt>체크인 카운터</dt><dd>{flight.check_in || '미확인'}</dd></div>
             {ticket && !onSelect && <div><dt>항공권 좌석</dt><dd>{ticket.seat || '미확인'}</dd></div>}
@@ -68,7 +70,7 @@ function FlightDetails({ flight, searchedNumber, departureDate, ticket, onSelect
       <div className="flight-result-footer">
         <div className="flight-result-source">
           {sources[flight.source] && <p>{sources[flight.source]}</p>}
-          {flight.source === 'schedule' && <p>변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
+          {flight.source === 'schedule' && <p>정기 스케줄이에요. 출발 당일 변경 시각과 배정된 탑승구를 확인하세요.</p>}
           {flight.source === 'saved' && <p>최신 운항 정보를 확인하지 못했어요. 변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
         </div>
         <div className="actions">

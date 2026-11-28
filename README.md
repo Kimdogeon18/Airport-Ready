@@ -15,13 +15,17 @@ SW개발프로젝트Ⅱ (팀원: 김승환, 김도건, 이윤성)
 
 ## 빠른 시작 (백엔드·DB)
 
-```
+Windows에서는 Python 3.12로 프로젝트 가상환경을 만들고 최초 한 번 설치한다.
+
+```powershell
 cd backend
-pip install -r requirements.txt
-copy .env.example .env          # DB 주소와 API 키 파일 경로를 채운다
-alembic upgrade head            # 테이블 생성
-python scripts/seed.py          # 공항 6개 + 좌석 배치 37개(좌석 10,096개). 또는 MySQL 에 airport_ready_mysql.sql 실행
-python scripts/check_apis.py    # 외부 API 동작 확인
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw '패키지 설치 실패' }
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }  # DB 주소와 API 키 파일 경로 설정
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe scripts/seed.py
+.\.venv\Scripts\python.exe scripts/check_apis.py
 ```
 
 - 로컬 API 키는 `backend/.env`에 설정하거나 `API_ENV_FILE`로 별도 파일을 지정한다. 이전부터 사용하던 로컬 `backend/api.env`도 자동으로 읽는다. 키와 DB 비밀번호는 저장소에 올리지 않는다.
@@ -32,7 +36,7 @@ python scripts/check_apis.py    # 외부 API 동작 확인
 
 ```powershell
 cd backend
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 두 번째 터미널에서 프론트를 실행하고 [개발 사이트](http://localhost:5173/)를 연다. Vite가 `/api` 요청을 백엔드로 전달한다.

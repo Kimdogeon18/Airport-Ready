@@ -1,3 +1,6 @@
+import { api } from '../alerts/api.js'
+import { TRAITS, RESTRICTIONS } from '../../../viewer/seatTraits.js'
+
 const aircraftAliases = {
   '77W': 'B777-300ER', B77W: 'B777-300ER',
   '773': 'B777-300', B773: 'B777-300',
@@ -19,8 +22,27 @@ const aircraftAliases = {
 }
 
 export async function loadSeatLayouts() {
-  const { default: layouts } = await import('./seatData.js')
-  return layouts
+  const catalog = await api('/api/seat-layouts')
+  return catalog.map((layout) => ({ id: String(layout.layout_id), layout, title: layout.display_name }))
+}
+
+function flags(values, names) {
+  return names.reduce((mask, name, bit) => values?.[name] ? mask | (1 << bit) : mask, 0)
+}
+
+export async function loadSeatLayout(id, signal) {
+  const data = await api('/api/seat-layouts/' + encodeURIComponent(id), { signal })
+  const seats = Object.fromEntries(Object.entries(data.seats).map(([number, { zone, traits, restrictions }]) => [
+    number, [['front', 'middle', 'back'].indexOf(zone), flags(traits, TRAITS), flags(restrictions, RESTRICTIONS),
+      traits.lavatory_score, traits.exit_door_score, traits.lavatory_rows, traits.exit_door_rows,
+      traits.engine_quiet_score, traits.engine_rows],
+  ]))
+  return {
+    id: String(data.layout_id), airline: data.airline_name, title: data.display_name, seats,
+    rows: data.rows.map(({ row, cabin_class, groups, deck }) => [row, cabin_class, groups, deck]),
+    facilities: data.facilities.map(({ type, after_row, before_row, side, deck }) =>
+      [type, after_row, before_row, side, deck]),
+  }
 }
 
 function findSeatLayout(layouts, selection) {
@@ -32,32 +54,6 @@ function findSeatLayout(layouts, selection) {
   )
 }
 
-function commonSeatLayout(choices) {
-  const [first, ...otherLayouts] = choices
-  const otherRows = otherLayouts.map(({ rows }) => new Set(rows.map((row) => JSON.stringify(row))))
-  const rows = []
-  const seats = {}
-
-  for (const row of first.rows) {
-    const [number, , groups] = row
-    const signature = JSON.stringify(row)
-    if (!otherRows.every((keys) => keys.has(signature))) continue
-    let hasCommonSeats = false
-    for (const letter of groups.join('')) {
-      const id = number + letter
-      const variants = choices.map((layout) => layout.seats[id])
-      // Common recommendations only use unrestricted seats with the same row and aisle layout.
-      if (variants.some((seat) => !seat || seat[2] !== 0)) continue
-      const traits = variants.reduce((flags, seat) => flags & seat[1], variants[0][1])
-      seats[id] = [variants[0][0], traits, 0]
-      hasCommonSeats = true
-    }
-    if (hasCommonSeats) rows.push(row)
-  }
-  if (!rows.some((row) => row[1] === 'Y' || row[1] === 'V')) return null
-  return { id: choices.map(({ id }) => id).join('|'), rows, seats }
-}
-
 export function layoutsForFlight(layouts, flight) {
   const operatingNumber = String(flight.operating_flight ?? '').replace(/\s+/g, '').toUpperCase()
   const flightNumber = /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(operatingNumber) ? operatingNumber : flight.flight_number
@@ -67,16 +63,17 @@ export function layoutsForFlight(layouts, flight) {
   const carrierLayouts = layouts.filter(({ layout }) => layout.airline_code === airlineCode)
   const registered = flight.aircraft_registration && findSeatLayout(carrierLayouts, verified)
   if (registered) return { airlineCode, basis: 'registration', layout: registered }
-  if (!aircraft) return { airlineCode, basis: null, layout: null }
+  const saved = findSeatLayout(carrierLayouts, flight.seat_layout)
+  if (saved) return { airlineCode, basis: 'saved', layout: saved }
+  if (!aircraft) return { airlineCode, basis: 'manual', choices: carrierLayouts }
   // Incheon's 773 feed can disagree with the 777-300ER shown in Korean Air bookings.
   const alias = airlineCode === 'KE' && ['773', 'B773'].includes(aircraft)
     ? ['B777-300', 'B777-300ER']
     : aircraftAliases[aircraft]
   const types = [alias || aircraft].flat().map((type) => type.toUpperCase())
   const choices = carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
-  if (choices.length === 1) {
+  if (choices.length === 1 && !(airlineCode === 'YP' && types.includes('B787-9'))) {
     return { airlineCode, basis: 'aircraft', layout: choices[0] }
   }
-  const layout = choices.length > 1 ? commonSeatLayout(choices) : null
-  return { airlineCode, basis: layout ? 'common' : null, layout }
+  return { airlineCode, basis: choices.length > 1 ? 'candidate' : 'manual', choices: choices.length ? choices : carrierLayouts }
 }
