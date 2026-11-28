@@ -45,7 +45,7 @@ PROMPT = """너는 항공기 좌석 추천 도우미다. 아래 후보는 모두
 - 기본은 score 가 높은 순서다. 다만 점수 차이가 작으면, 중요도가 높은 항목이 더 좋은 후보를 앞에 둔다.
 - 서로 성격이 다른 후보를 섞는다 (예: 화장실 쪽에 가까운 후보, 엔진 소음이 적은 후보, 둘 사이 중간 후보).
 - reason 은 한국어 한두 문장으로, 이 후보의 장점과 양보한 점을 숫자로 짚는다 (예: "화장실 80점이지만 소음은 41점").
-- candidate 는 후보 번호(1부터)다.
+- candidate 는 후보 번호(1부터)다. reason 에서는 후보 번호를 쓰지 말고 다른 후보를 말할 땐 좌석번호로 가리킨다 (예: "43A보다 조용하다").
 
 [후보]
 {candidates}"""
@@ -95,7 +95,7 @@ def ask_ai(prompt: str) -> dict:
     key = settings.get("ANTHROPIC_API_KEY")
     if not key:
         raise HTTPException(503, "AI 추천이 아직 설정되지 않았어요.")
-    client = anthropic.Anthropic(api_key=key, timeout=90.0, max_retries=1)
+    client = anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=2)  # 순간 네트워크 오류는 다시 시도
     try:
         r = client.beta.messages.create(
             model=settings.get("CLAUDE_MODEL", "claude-opus-5-5"),
