@@ -1,13 +1,14 @@
-# AI(Claude) 좌석 추천 테스트 방법 (실험 브랜치)
+# AI(Claude) 좌석 추천 테스트 방법
 
 좌석 추천의 "추천 조합 보기"를 누르면 추천 후보 3개가 나온다. 조건과 점수 조건(화장실·엔진 소음·출입문)은 사람이 고른다.
 조건을 지키는 조합과 점수는 코드가 계산하고, Claude API 가 그중 3개를 골라 이유를 쓴다. AI 를 못 쓰면 점수 순 3개.
 
-## 1. 브랜치 받기
+## 1. 최신 코드 받기
 
 ```powershell
 git fetch origin
-git switch yoonsung/gemini-seat-preferences
+git switch main
+git pull
 pip install -r backend/requirements.txt
 ```
 

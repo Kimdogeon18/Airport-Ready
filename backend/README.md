@@ -130,7 +130,7 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 
 백엔드 테스트는 `python -m pytest tests -q`로 실행한다.
 
-## 좌석 추천 후보 3개 (실험, `app/ai_seats.py` + `frontend/src/seats/seatScoring.js`)
+## 좌석 추천 후보 3개 (`app/ai_seats.py` + `frontend/src/seats/seatScoring.js`)
 
 - 사람이 조건(인원·일행 배치·승객별 조건)과 점수 조건(화장실 가까이·엔진 소음 적게·빨리 내리기, 고른 순서가 중요도)을 고른다.
 - `seatScoring.js` 가 조건을 지키는 조합을 모두 찾아 점수를 매긴다. 순위 가중치는 1·2·3순위 = 3:2:1,
