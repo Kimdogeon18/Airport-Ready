@@ -7,7 +7,7 @@ import {
   partyMatch, partyOptions, partySeatMatches, recommendParty,
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
-import { USE_GEMINI, recommendWithGemini } from './aiRecommend.js'
+import { USE_AI, recommendWithAi } from './aiRecommend.js'
 
 const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
@@ -122,9 +122,9 @@ export default function SeatRecommendation({ layout, common = false }) {
     const requests = people.map((person) => priorities.filter((key) => recipients[key].includes(person)))
     setAiNote('')
     // 후보 배치 공통 추천(common)은 좌석번호가 실제 자리가 아니라 AI 를 쓰지 않는다
-    if (USE_GEMINI && !common) {
+    if (USE_AI && !common) {
       setAiBusy(true)
-      const ai = await recommendWithGemini({ layout, cabin, pattern: chosen.pattern, requests, priorities, location })
+      const ai = await recommendWithAi({ layout, cabin, pattern: chosen.pattern, requests, priorities, location })
       setAiBusy(false)
       if (!ai.error) {
         setOutcome({ result: { example: ai.example, eligible: ai.eligible }, alternatives: [], requests, reason: ai.reason })
@@ -271,7 +271,7 @@ export default function SeatRecommendation({ layout, common = false }) {
             <>
               <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : '추천 배치'}</h3>
               {outcome.kept && <AlternativeConditions requests={outcome.requests} kept={outcome.kept} />}
-              {outcome.reason && <p className="field-help">AI(Gemini) 추천 이유 · {outcome.reason}</p>}
+              {outcome.reason && <p className="field-help">AI(Claude) 추천 이유 · {outcome.reason}</p>}
               {common && (
                 <figure className="seat-result-diagram">
                   <figcaption>추천 좌석 배치 · 숫자는 승객 순서예요</figcaption>

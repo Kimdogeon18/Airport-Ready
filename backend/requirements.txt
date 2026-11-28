@@ -4,6 +4,7 @@ pymysql==1.1.1
 cryptography==43.0.3
 python-dotenv==1.0.1
 requests==2.34.2
+anthropic==2.14.0
 fastapi==0.115.6
 uvicorn==0.34.0
 google-auth==2.62.1

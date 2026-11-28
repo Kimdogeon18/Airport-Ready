@@ -1,21 +1,21 @@
 """
-좌석 추천 계산을 Gemini 에 맡기는 실험 기능 (무료 등급) — 담당: 이윤성.
+좌석 추천 계산을 Claude API(유료)에 맡기는 실험 기능 — 담당: 이윤성.
 
 | 메서드 | 주소 | 하는 일 |
 |---|---|---|
 | POST | /api/seat-recommendations/ai | 화면에서 고른 조건 + 좌석표 → 승객별 좌석과 이유 |
 
-- 조건(인원·배치·승객별 조건·우선순위)은 사람이 화면에서 고른다. Gemini 는 좌석표에서 자리만 고른다.
+- 조건(인원·배치·승객별 조건·우선순위)은 사람이 화면에서 고른다. Claude 는 좌석표에서 자리만 고른다.
 - 답은 화면(frontend/src/seats/aiRecommend.js)이 좌석표와 대조해 다시 검사한다. 틀리면 기존 계산으로 추천한다.
-- 키: backend/.env 의 GEMINI_API_KEY (깃허브에 올리지 않는다). 없으면 503 → 화면은 기존 계산을 쓴다.
-- 모델: GEMINI_MODEL (쉼표로 여러 개, 기본 gemini-3.8-flash,gemini-3.5-flash-lite — 앞 모델이 붐비면 다음 모델). 무료 등급은 호출 수 제한이 있고 보낸 내용을 구글이 개선에 쓸 수 있다.
-  좌석표와 조건만 보내고 이름·예약 정보는 보내지 않는다.
-- 끄려면: aiRecommend.js 의 USE_GEMINI = false, 또는 main.py 에서 이 라우터 한 줄을 뺀다.
+- 키: backend/.env 의 ANTHROPIC_API_KEY (깃허브에 올리지 않는다). 없으면 503 → 화면은 기존 계산을 쓴다.
+- 모델: CLAUDE_MODEL (기본 claude-opus-5-5), 생각 깊이: CLAUDE_EFFORT (기본 low — 데모용으로 빠르고 싸게. 2명 이상 정확도가 아쉬우면 medium).
+  요금은 쓴 만큼 나간다 (추천 1번에 대략 수십 원). 좌석표와 조건만 보내고 이름·예약 정보는 보내지 않는다.
+- 끄려면: aiRecommend.js 의 USE_AI = false, 또는 main.py 에서 이 라우터 한 줄을 뺀다.
 """
 import json
 import re
 
-import requests
+import anthropic
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/seat-recommendations", tags=["seat-recommendatio
 
 KEYS = {"window", "aisle", "legroom", "bassinet", "pet", "exitRow", "front", "accessible", "bulkhead"}
 
-PROMPT = """너는 항공기 좌석 추천 계산기다. 아래 좌석표에서 일행 {size}명의 좌석을 골라 JSON 으로만 답한다.
+PROMPT = """너는 항공기 좌석 추천 계산기다. 아래 좌석표에서 일행 {size}명의 좌석을 고른다.
 
 [좌석표 읽는 법]
 한 줄이 한 열이다: "열번호: 묶음 | 묶음 | 묶음" (2층 기종은 앞에 "2층"). 좌석번호는 열번호+글자다 (예: 28열의 A → 28A). | 는 통로, 같은 묶음 안에서 이웃한 글자는 나란히 붙은 자리다.
@@ -53,16 +53,18 @@ reason 에는 왜 이 자리를 골랐는지 한국어 두 문장 이내로 쓴�
 {seats}"""
 
 SCHEMA = {
-    "type": "OBJECT",
+    "type": "object",
     "properties": {
-        "assignments": {"type": "ARRAY", "items": {
-            "type": "OBJECT",
-            "properties": {"passenger": {"type": "INTEGER"}, "seat": {"type": "STRING"}},
+        "assignments": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"passenger": {"type": "integer"}, "seat": {"type": "string"}},
             "required": ["passenger", "seat"],
+            "additionalProperties": False,
         }},
-        "reason": {"type": "STRING"},
+        "reason": {"type": "string"},
     },
     "required": ["assignments", "reason"],
+    "additionalProperties": False,
 }
 
 
@@ -88,40 +90,40 @@ def build_prompt(body: AiSeatsIn) -> str:
     )
 
 
-def ask_gemini(prompt: str) -> dict:
-    """Gemini REST API 호출 → JSON dict. 테스트에서는 이 함수를 바꿔 끼운다."""
-    key = settings.get("GEMINI_API_KEY")
+def ask_ai(prompt: str) -> dict:
+    """Claude API 호출 → JSON dict. 테스트에서는 이 함수를 바꿔 끼운다."""
+    key = settings.get("ANTHROPIC_API_KEY")
     if not key:
         raise HTTPException(503, "AI 추천이 아직 설정되지 않았어요.")
-    # 앞 모델이 붐비거나(503) 없거나(404) 응답이 늦으면 다음 모델로 (무료 등급은 큰 모델이 자주 붐빈다)
-    models = [m.strip() for m in settings.get("GEMINI_MODEL", "gemini-3.8-flash,gemini-3.5-flash-lite").split(",") if m.strip()]
-    r = None
-    for model in models:
-        try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": key},
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA,
-                                           "temperature": 0}},
-                timeout=30,
-            )
-        except requests.RequestException:
-            r = None
-            continue
-        if r.status_code not in (404, 500, 503):
-            break
-    if r is None:
-        raise HTTPException(502, "AI 서버에 연결하지 못했어요.")
-    if r.status_code == 429:
-        raise HTTPException(429, "AI 무료 사용량을 다 썼어요.")
-    if r.status_code == 402:  # 키가 결제(선불 크레딧) 프로젝트에 묶여 있고 크레딧이 없을 때
-        raise HTTPException(502, "AI 키의 결제 크레딧이 없어요. 무료 등급 프로젝트의 키를 쓰세요.")
-    if not r.ok:
-        raise HTTPException(502, f"AI 응답 오류({r.status_code}).")
+    client = anthropic.Anthropic(api_key=key, timeout=90.0, max_retries=1)
     try:
-        return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-    except (KeyError, IndexError, ValueError):
+        r = client.beta.messages.create(
+            model=settings.get("CLAUDE_MODEL", "claude-opus-5-5"),
+            max_tokens=16000,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": settings.get("CLAUDE_EFFORT", "low"),
+                           "format": {"type": "json_schema", "schema": SCHEMA}},
+            # 안전 분류기가 거절하면 서버가 다른 모델로 다시 시도한다
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+    except anthropic.AuthenticationError:
+        raise HTTPException(502, "AI 키가 올바르지 않아요.") from None
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "AI 사용량 한도에 걸렸어요. 잠시 후 다시 해 주세요.") from None
+    except anthropic.BadRequestError as e:
+        msg = "AI 계정의 크레딧이 부족해요." if "credit" in str(e).lower() else "AI 요청 형식 오류."
+        raise HTTPException(502, msg) from None
+    except anthropic.APIStatusError as e:
+        raise HTTPException(502, f"AI 응답 오류({e.status_code}).") from None
+    except anthropic.APIConnectionError:
+        raise HTTPException(502, "AI 서버에 연결하지 못했어요.") from None
+    if r.stop_reason == "refusal":
+        raise HTTPException(502, "AI가 이 요청에 답하지 않았어요.")
+    text = next((b.text for b in r.content if b.type == "text"), "")
+    try:
+        return json.loads(text)
+    except ValueError:
         raise HTTPException(502, "AI 답을 읽지 못했어요.") from None
 
 
@@ -146,4 +148,4 @@ def clean(raw: dict, size: int) -> dict:
 
 @router.post("/ai")
 def recommend(body: AiSeatsIn):
-    return clean(ask_gemini(build_prompt(body)), len(body.passengers))
+    return clean(ask_ai(build_prompt(body)), len(body.passengers))

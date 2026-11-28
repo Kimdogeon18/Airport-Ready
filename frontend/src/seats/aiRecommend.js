@@ -1,10 +1,10 @@
-// 실험: 좌석 추천 계산을 Gemini 에 맡긴다 (담당: 이윤성). 조건은 사람이 화면에서 고르고, AI 는 자리만 고른다.
+// 실험: 좌석 추천 계산을 Claude API 에 맡긴다 (담당: 이윤성). 조건은 사람이 화면에서 고르고, AI 는 자리만 고른다.
 // AI 답은 여기서 좌석표와 대조해 다시 검사하고, 틀리거나 AI 를 못 쓰면 기존 계산(recommendParty)으로 추천한다.
-// 끄려면 USE_GEMINI 를 false 로 바꾸면 된다. 서버 쪽은 backend/app/ai_seats.py.
+// 끄려면 USE_AI 를 false 로 바꾸면 된다. 서버 쪽은 backend/app/ai_seats.py.
 import { partyRowKey, partySeatMatches } from '../../../viewer/party.js'
 import { hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
 
-export const USE_GEMINI = true
+export const USE_AI = true
 
 const TAGS = [
   ['W', (s) => hasSeatTrait(s, 'window')], ['A', (s) => hasSeatTrait(s, 'aisle')], ['M', (s) => hasSeatTrait(s, 'middle')],
@@ -77,7 +77,7 @@ export function checkAiSeats(layout, cabin, seatIds, pattern, requests, location
   return { example, eligible: new Set(seatIds) }
 }
 
-export async function recommendWithGemini({ layout, cabin, pattern, requests, priorities, location }) {
+export async function recommendWithAi({ layout, cabin, pattern, requests, priorities, location }) {
   let response
   try {
     response = await fetch('/api/seat-recommendations/ai', {

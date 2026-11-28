@@ -33,4 +33,4 @@ app.include_router(flights.router)
 app.include_router(airports.router)
 app.include_router(seatmap_router)
 app.include_router(trips_router)
-app.include_router(ai_seats_router)  # 실험: Gemini 로 좌석 추천 계산
+app.include_router(ai_seats_router)  # 실험: Claude API 로 좌석 추천 계산

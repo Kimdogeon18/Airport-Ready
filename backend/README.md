@@ -118,13 +118,14 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 
 ## 좌석 추천 AI 계산 (실험, `app/ai_seats.py`)
 
-- 화면에서 사람이 고른 조건(인원·일행 배치·승객별 조건·우선순위)과 좌석표를 Gemini 에 보내 자리를 고르게 한다.
+- 화면에서 사람이 고른 조건(인원·일행 배치·승객별 조건·우선순위)과 좌석표를 Claude API 에 보내 자리를 고르게 한다.
   `POST /api/seat-recommendations/ai`
 - 화면(`frontend/src/seats/aiRecommend.js`)이 AI 답을 좌석표와 다시 대조한다. 없는 자리·조건 불일치·배치 모양이 다르면
-  버리고 기존 계산(`viewer/party.js`)으로 추천한다. 키가 없거나 무료 한도를 넘어도 기존 계산으로 넘어간다.
-- 설정: `backend/.env` 에 `GEMINI_API_KEY=` (Google AI Studio 무료 키, 깃허브에 올리지 않는다), 선택 `GEMINI_MODEL=` (쉼표로 여러 개, 앞이 붐비면 다음 것. 기본 gemini-3.8-flash,gemini-3.5-flash-lite)
-- 무료 등급은 보낸 내용을 구글이 서비스 개선에 쓸 수 있다. 좌석표와 조건만 보내고 이름·예약 정보는 보내지 않는다.
-- 끄기: `aiRecommend.js` 의 `USE_GEMINI = false`
+  버리고 기존 계산(`viewer/party.js`)으로 추천한다. 키가 없거나 크레딧·한도 문제여도 기존 계산으로 넘어간다.
+- 설정: `backend/.env` 에 `ANTHROPIC_API_KEY=` (Claude Console 에서 만든 유료 키, 깃허브에 올리지 않는다).
+  선택 `CLAUDE_MODEL=` (기본 claude-opus-5-5), `CLAUDE_EFFORT=` (low·medium·high, 기본 low: 빠르고 쌈)
+- 요금은 쓴 만큼 나간다. 좌석표와 조건만 보내고 이름·예약 정보는 보내지 않는다.
+- 끄기: `aiRecommend.js` 의 `USE_AI = false`
 
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 
