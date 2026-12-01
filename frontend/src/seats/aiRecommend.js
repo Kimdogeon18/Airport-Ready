@@ -1,7 +1,8 @@
 // 좌석 추천 후보 3개 (담당: 이윤성).
 // 1) seatScoring.js 가 조건을 지키고 피하고 싶은 자리를 뺀 조합을 찾아, 좌석마다 점수(선호 − 비선호 감점 + 가점)를 매긴다.
-// 2) Claude API 가 상위 후보 중 3개를 골라 순서를 정하고, 좌석별 내역을 근거로 이유를 쓴다. 서버 쪽은 backend/app/ai_seats.py.
-// AI 를 못 쓰거나 USE_AI 가 false 면 점수 순 상위 3개를 보여 준다.
+// 2) 추천 3개와 순서는 코드 점수 순으로 정한다 (AI 는 고르지 않는다).
+// 3) Claude API 는 그 3개 각각의 이유 문장만 좌석별 내역을 근거로 쓴다. 서버 쪽은 backend/app/ai_seats.py.
+// AI 를 못 쓰거나 USE_AI 가 false 면 이유 없이 같은 3개를 보여 준다.
 import { DISLIKES, findCandidates, scoreWeights } from './seatScoring.js'
 
 export const USE_AI = true
@@ -27,7 +28,7 @@ export async function recommendTop3({ layout, cabin, pattern, requests, location
       body: JSON.stringify({
         passengers: requests, weights,
         avoid: relaxed ? [] : avoid,
-        candidates: candidates.map(({ seats, score, parts, details, split }) => ({ seats, score, parts, split,
+        candidates: byScore.map(({ seats, score, parts, details, split }) => ({ seats, score, parts, split,
           details: details.map(({ seat, position, score: s, minus, plus }) => ({ seat, position, score: s, notes: [...minus, ...plus] })) })),
       }),
     })
@@ -39,11 +40,10 @@ export async function recommendTop3({ layout, cabin, pattern, requests, location
     const why = typeof data?.detail === 'string' ? data.detail + ' ' : ''
     return { candidates: byScore, note: relaxed + why + '점수 순으로 보여 드려요.' }
   }
-  // AI 가 고른 순서대로, 모자라면 점수 순으로 채운다
-  const picked = data.picks.map(({ index, reason }) => ({ ...candidates[index], reason, ai: true }))
-  for (const candidate of candidates) {
-    if (picked.length >= PICKS) break
-    if (!picked.some((p) => p.seats.join() === candidate.seats.join())) picked.push(candidate)
+  // 순서는 그대로 두고 이유만 붙인다
+  const reasons = new Map(data.picks.map(({ index, reason }) => [index, reason]))
+  return {
+    candidates: byScore.map((candidate, index) => reasons.has(index) ? { ...candidate, reason: reasons.get(index), ai: true } : candidate),
+    note: relaxed || undefined,
   }
-  return { candidates: picked.slice(0, PICKS), note: relaxed || undefined }
 }
