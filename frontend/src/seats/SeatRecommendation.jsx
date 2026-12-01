@@ -342,13 +342,17 @@ export default function SeatRecommendation({ layout, common = false }) {
               {outcome.kept && <AlternativeConditions requests={outcome.requests} kept={outcome.kept} />}
               {outcome.top && (
                 <fieldset className="seat-conditions">
-                  <legend>추천 후보 {outcome.top.length}개 · 눌러서 좌석도에서 비교</legend>
+                  <legend>추천 순위 · 점수 높은 순서 · 눌러서 좌석도에서 비교</legend>
                   {outcome.top.map((candidate, index) => (
                     <label className="option seat-alternative" key={candidate.seats.join()}>
                       <input type="radio" name="seat-candidate" checked={index === outcome.picked}
                         onChange={() => pickCandidate(outcome.top, index, outcome.requests)} />
                       <span className="seat-alternative-conditions">
-                        <strong>추천 {index + 1} · {candidate.seats.join(' · ')} · 종합 {candidate.score}점</strong>
+                        <strong className="seat-rank">
+                          <span className={'seat-rank-badge rank-' + (index + 1)}>{index + 1}위</span>
+                          {candidate.seats.join(' · ')} · 종합 {candidate.score}점
+                          {index > 0 && <span className="seat-rank-gap">{index}위보다 {Math.round((outcome.top[index - 1].score - candidate.score) * 10) / 10}점 낮음</span>}
+                        </strong>
                         <span>화장실 {candidate.parts.lav} · 엔진 소음 {candidate.parts.quiet} · 출입문 {candidate.parts.door}
                           {candidate.split ? ` · 일행 거리 -${candidate.split}` : ''}</span>
                         {candidate.details?.map((detail) => (
