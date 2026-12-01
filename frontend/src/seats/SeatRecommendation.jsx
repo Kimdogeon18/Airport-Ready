@@ -8,7 +8,7 @@ import {
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
 import { recommendTop3 } from './aiRecommend.js'
-import { SCORE_PREFERENCES } from './seatScoring.js'
+import { DISLIKES, SCORE_PREFERENCES } from './seatScoring.js'
 
 const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
@@ -50,6 +50,7 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [aiBusy, setAiBusy] = useState(false)
   const [aiNote, setAiNote] = useState('')
   const [scoreOrder, setScoreOrder] = useState([])
+  const [avoid, setAvoid] = useState([])
   const preferencesField = useRef(null)
 
   const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
@@ -147,7 +148,7 @@ export default function SeatRecommendation({ layout, common = false }) {
     // 조건을 다 지키는 조합이 없으면 아래 기존 계산이 "양보할 조건" 대안을 보여 준다.
     if (!common) {
       setAiBusy(true)
-      const top = await recommendTop3({ layout, cabin, pattern: chosen.pattern, requests, location, scoreOrder })
+      const top = await recommendTop3({ layout, cabin, pattern: chosen.pattern, requests, location, scoreOrder, avoid })
       setAiBusy(false)
       if (top.candidates.length) {
         pickCandidate(top.candidates, 0, requests)
@@ -303,6 +304,23 @@ export default function SeatRecommendation({ layout, common = false }) {
                 <p className="field-help">여러 개를 고르면 서로 양보한 중간 자리가 점수가 높아요. 안 고르면 셋을 같은 비중으로 봐요.</p>
               </fieldset>
             )}
+            {!common && (
+              <fieldset className="seat-conditions">
+                <legend>피하고 싶은 자리 (고르면 후보에서 빼요)</legend>
+                <div className="seat-condition-options">
+                  {Object.entries(DISLIKES).map(([key, { label }]) => (
+                    <label className="option" key={key}>
+                      <input type="checkbox" checked={avoid.includes(key)} onChange={(event) => {
+                        setAvoid((previous) => event.target.checked ? [...previous, key] : previous.filter((item) => item !== key))
+                        setOutcome(null)
+                      }} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <p className="field-help">안 골라도 가운데·화장실/갤리 바로 옆·등받이 제한·요람 근처 자리는 점수를 깎아요.</p>
+              </fieldset>
+            )}
             {missingRecipients && (
               <p className="field-help">선택한 조건마다 해당하는 승객을 골라 주세요.</p>
             )}
@@ -331,7 +349,15 @@ export default function SeatRecommendation({ layout, common = false }) {
                         onChange={() => pickCandidate(outcome.top, index, outcome.requests)} />
                       <span className="seat-alternative-conditions">
                         <strong>추천 {index + 1} · {candidate.seats.join(' · ')} · 종합 {candidate.score}점</strong>
-                        <span>화장실 {candidate.parts.lav} · 엔진 소음 {candidate.parts.quiet} · 출입문 {candidate.parts.door}</span>
+                        <span>화장실 {candidate.parts.lav} · 엔진 소음 {candidate.parts.quiet} · 출입문 {candidate.parts.door}
+                          {candidate.split ? ` · 일행 거리 -${candidate.split}` : ''}</span>
+                        {candidate.details?.map((detail) => (
+                          <span key={detail.seat}>
+                            {detail.seat} {detail.position} {detail.score}점
+                            {detail.minus.length > 0 && ` · 감점 ${detail.minus.join(', ')}`}
+                            {detail.plus.length > 0 && ` · 가점 ${detail.plus.join(', ')}`}
+                          </span>
+                        ))}
                         {candidate.reason && <span>{candidate.ai ? 'AI(Claude) · ' : ''}{candidate.reason}</span>}
                       </span>
                     </label>

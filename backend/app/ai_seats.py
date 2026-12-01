@@ -6,8 +6,8 @@
 | POST | /api/seat-recommendations/ai | 조건을 지키는 후보 조합(점수 포함) → 추천 3개와 각각의 이유 |
 
 - 조건(인원·배치·승객별 조건·점수 조건 순서)은 사람이 화면에서 고른다.
-- 조건을 지키는 조합 찾기와 점수 계산은 화면 코드가 한다 (frontend/src/seats/seatScoring.js).
-  점수 = 점수 조건(화장실·엔진 소음·출입문)을 순위 가중치로 섞은 값. 한쪽만 극단적인 자리보다 중간 자리가 유리하다.
+- 조건을 지키는 조합 찾기와 좌석 점수는 화면 코드가 한다 (frontend/src/seats/seatScoring.js).
+  좌석 점수 = 선호 점수(화장실·엔진 소음·출입문, 순위 가중치) − 비선호 감점(가운데·화장실/갤리 옆·등받이 제한·요람 근처) + 레그룸 가점.
 - Claude 는 상위 후보 중에서 이 일행에게 맞는 3개를 골라 순서를 정하고, 왜 골랐는지(무엇을 양보했는지) 쓴다.
   Claude 를 못 쓰면 화면이 점수 순 상위 3개를 보여 준다.
 - 키: backend/.env 의 ANTHROPIC_API_KEY (깃허브에 올리지 않는다). 없으면 503.
@@ -33,20 +33,25 @@ KEYS = {
 SCORES = {"lav": "화장실 가까움", "quiet": "엔진 소음 적음", "door": "출입문 가까움(빨리 내림)"}
 PICKS = 3
 
-PROMPT = """너는 항공기 좌석 추천 도우미다. 아래 후보는 모두 일행의 필수 조건을 이미 지키는 좌석 조합이다.
+PROMPT = """너는 항공기 좌석 추천 도우미다. 아래 후보는 모두 일행의 필수 조건을 지키고, 피하고 싶다고 한 자리를 이미 뺀 좌석 조합이다.
 이 중에서 이 일행에게 가장 좋은 {picks}개를 골라 좋은 순서대로 답한다.
 
 [일행] {size}명. 승객별 필수 조건: {passengers}
 [점수 조건과 중요도] {weights}
-점수는 모두 0~100, 클수록 좋다. score 는 위 중요도로 섞은 종합 점수다
-(한쪽만 극단적인 자리보다 여러 항목이 고르게 괜찮은 자리가 높게 나오도록 계산되어 있다).
+[피하고 싶은 자리 (이미 뺌)] {avoid}
+
+[점수 읽는 법]
+- 좌석 점수 = 선호 점수(위 중요도로 섞은 화장실·소음·출입문 점수, 0~100) − 비선호 감점 + 가점.
+  비선호 감점: 가운데 자리, 화장실 바로 옆(줄·냄새·문 소리), 갤리 바로 옆(소음·불빛), 등받이 제한(뒤가 벽), 아기 요람 근처.
+  가점: 레그룸. 각 좌석 뒤 괄호에 감점·가점 내역이 있다.
+- 후보 score = 좌석 점수 평균 − 일행이 멀리 떨어진 만큼의 감점(거리 감점).
 
 [고르는 기준]
-- 기본은 score 가 높은 순서다. 다만 점수 차이가 작으면, 중요도가 높은 항목이 더 좋은 후보를 앞에 둔다.
-- 서로 성격이 다른 후보를 섞는다 (예: 화장실 쪽에 가까운 후보, 엔진 소음이 적은 후보, 둘 사이 중간 후보).
-- reason 은 한국어 한두 문장으로, 이 후보의 장점과 양보한 점을 숫자로 짚는다 (예: "화장실 80점이지만 소음은 41점").
-  숫자는 후보 목록에 있는 값을 그대로만 쓰고, 종합 score 는 화면에 따로 나오므로 다시 쓰지 않는다.
-- candidate 는 후보 번호(1부터)다. reason 에서는 후보 번호를 쓰지 말고 다른 후보를 말할 땐 좌석번호로 가리킨다 (예: "43A보다 조용하다").
+- 기본은 score 가 높은 순서다. 점수 차이가 작으면 감점 내역이 가볍고, 중요도가 높은 항목이 더 좋은 후보를 앞에 둔다.
+- 서로 성격이 다른 후보를 섞는다 (예: 화장실 쪽, 조용한 쪽, 둘 사이 중간).
+- reason 은 한국어 한두 문장. 이 후보의 장점과 감수해야 하는 점을 좌석 내역에 있는 말과 숫자 그대로 짚는다
+  (예: "화장실 80점에 감점이 없고, 29B만 가운데 자리"). 종합 score 는 화면에 따로 나오므로 다시 쓰지 않는다.
+- candidate 는 후보 번호(1부터)다. reason 에서는 후보 번호를 쓰지 말고 다른 후보를 말할 땐 좌석번호로 가리킨다.
 
 [후보]
 {candidates}"""
@@ -64,17 +69,29 @@ SCHEMA = {
     "required": ["picks"],
     "additionalProperties": False,
 }
+AVOID = {"middle": "가운데 자리", "lavatory": "화장실 바로 옆", "galley": "갤리 바로 옆", "recline": "등받이 제한",
+         "baby": "아기 요람 근처", "loud": "엔진 소음이 큰 자리"}
+
+
+class SeatDetail(BaseModel):
+    seat: str = Field(max_length=5)
+    position: str = Field(default="", max_length=10)
+    score: float
+    notes: list[str] = Field(default_factory=list, max_length=8)
 
 
 class Candidate(BaseModel):
     seats: list[str] = Field(min_length=1, max_length=4)
     score: float
     parts: dict[str, float]
+    split: float = 0
+    details: list[SeatDetail] = Field(default_factory=list, max_length=4)
 
 
 class AiSeatsIn(BaseModel):
     passengers: list[list[str]] = Field(min_length=1, max_length=4)
     weights: dict[str, float] = Field(default_factory=dict)
+    avoid: list[str] = Field(default_factory=list, max_length=6)
     candidates: list[Candidate] = Field(min_length=1, max_length=15)
 
 
@@ -85,10 +102,16 @@ def build_prompt(body: AiSeatsIn) -> str:
     lines = []
     for i, c in enumerate(body.candidates, 1):
         parts = ", ".join(f"{SCORES[k]} {round(v)}" for k, v in c.parts.items() if k in SCORES)
-        seats = ", ".join(f"승객 {j + 1} {s}" for j, s in enumerate(c.seats))
-        lines.append(f"{i}. {seats} | score {c.score} | {parts}")
+        if c.details:
+            seats = ", ".join(f"승객 {j + 1} {d.seat}({d.position} {d.score}점" + (f": {', '.join(d.notes)}" if d.notes else "") + ")"
+                              for j, d in enumerate(c.details))
+        else:
+            seats = ", ".join(f"승객 {j + 1} {s}" for j, s in enumerate(c.seats))
+        split = f" | 거리 감점 -{c.split:g}" if c.split else ""
+        lines.append(f"{i}. {seats} | score {c.score}{split} | 평균 {parts}")
+    avoid = ", ".join(AVOID[k] for k in body.avoid if k in AVOID) or "없음"
     return PROMPT.format(picks=min(PICKS, len(body.candidates)), size=len(body.passengers), passengers=people,
-                         weights=weights, candidates="\n".join(lines))
+                         weights=weights, avoid=avoid, candidates="\n".join(lines))
 
 
 def ask_ai(prompt: str) -> dict:
