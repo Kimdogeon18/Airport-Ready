@@ -7,8 +7,8 @@ import {
   partyMatch, partyOptions, partySeatMatches, recommendParty,
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
-import { recommendTop3 } from './aiRecommend.js'
-import { SCORE_PREFERENCES } from './seatScoring.js'
+import { USE_AI, fetchReasons, recommendTop3 } from './aiRecommend.js'
+import { DISLIKES } from './seatScoring.js'
 
 const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
@@ -47,10 +47,11 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [recipients, setRecipients] = useState({})
   const [outcome, setOutcome] = useState(null)
   const [alternativeIndex, setAlternativeIndex] = useState(null)
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiNote, setAiNote] = useState('')
-  const [scoreOrder, setScoreOrder] = useState([])
+  const [note, setNote] = useState('')
+  const [avoid, setAvoid] = useState([])
   const preferencesField = useRef(null)
+  const reasonRequest = useRef(0)
+  const [reasons, setReasons] = useState(null)  // null: 쓰는 중, []: 없음
 
   const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
   const chosen = size === 1 ? options[0] : options.find(({ key }) => key === patternKey)
@@ -118,40 +119,29 @@ export default function SeatRecommendation({ layout, common = false }) {
     setOutcome(null)
   }
 
-  function toggleScore(key, checked) {
-    setScoreOrder((previous) => checked ? [...previous, key] : previous.filter((item) => item !== key))
-    setOutcome(null)
-  }
-
-  function moveScoreUp(key) {
-    setScoreOrder((previous) => {
-      const next = [...previous]
-      const index = next.indexOf(key)
-      ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
-      return next
-    })
-    setOutcome(null)
-  }
-
   function pickCandidate(top, index, requests) {
     const candidate = top[index]
     setOutcome({ result: { example: candidate.example, eligible: new Set(candidate.seats) }, top, picked: index, alternatives: [], requests })
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
-    if (!chosen || layoutConflict || missingRecipients || aiBusy) return
+    if (!chosen || layoutConflict || missingRecipients) return
     const requests = people.map((person) => priorities.filter((key) => recipients[key].includes(person)))
-    setAiNote('')
-    // 후보 3개 (점수 계산 + AI 선택). 후보 배치 공통 추천(common)은 좌석번호가 실제 자리가 아니라 기존 계산만 쓴다.
+    setNote('')
+    // 추천 1·2·3위. 후보 배치 공통 추천(common)은 좌석번호가 실제 자리가 아니라 기존 계산만 쓴다.
     // 조건을 다 지키는 조합이 없으면 아래 기존 계산이 "양보할 조건" 대안을 보여 준다.
     if (!common) {
-      setAiBusy(true)
-      const top = await recommendTop3({ layout, cabin, pattern: chosen.pattern, requests, location, scoreOrder })
-      setAiBusy(false)
+      const top = recommendTop3({ layout, cabin, pattern: chosen.pattern, requests, location, avoid })
       if (top.candidates.length) {
         pickCandidate(top.candidates, 0, requests)
-        setAiNote(top.note || '')
+        setNote(top.note || '')
+        // 순위는 바로 보여 주고, Claude 가 쓴 이유는 오는 대로 채운다 (조건을 바꿔 다시 누르면 이전 답은 버린다)
+        const ticket = ++reasonRequest.current
+        setReasons(USE_AI ? null : [])
+        fetchReasons({ layout, top: top.candidates, requests, avoid }).then((list) => {
+          if (ticket === reasonRequest.current) setReasons(list)
+        })
         setAlternativeIndex(null)
         return
       }
@@ -277,41 +267,30 @@ export default function SeatRecommendation({ layout, common = false }) {
             )}
             {!common && (
               <fieldset className="seat-conditions">
-                <legend>점수 조건 (고른 순서가 중요도예요)</legend>
+                <legend>피하고 싶은 자리 (고르면 후보에서 빼요)</legend>
                 <div className="seat-condition-options">
-                  {Object.entries(SCORE_PREFERENCES).map(([key, [label]]) => (
+                  {Object.entries(DISLIKES).map(([key, { label }]) => (
                     <label className="option" key={key}>
-                      <input type="checkbox" checked={scoreOrder.includes(key)}
-                        onChange={(event) => toggleScore(key, event.target.checked)} />
+                      <input type="checkbox" checked={avoid.includes(key)} onChange={(event) => {
+                        setAvoid((previous) => event.target.checked ? [...previous, key] : previous.filter((item) => item !== key))
+                        setOutcome(null)
+                      }} />
                       {label}
                     </label>
                   ))}
                 </div>
-                {scoreOrder.length > 1 && (
-                  <ol className="seat-priority">
-                    {scoreOrder.map((key, index) => (
-                      <li key={key}>
-                        {SCORE_PREFERENCES[key][0]}
-                        {index > 0 && (
-                          <button className="button secondary" type="button" onClick={() => moveScoreUp(key)}
-                            aria-label={SCORE_PREFERENCES[key][0] + ' 중요도 올리기'}>위로</button>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                <p className="field-help">여러 개를 고르면 서로 양보한 중간 자리가 점수가 높아요. 안 고르면 셋을 같은 비중으로 봐요.</p>
+                <p className="field-help">안 골라도 이런 자리는 되도록 뒤 순위로 보내요.</p>
               </fieldset>
             )}
             {missingRecipients && (
               <p className="field-help">선택한 조건마다 해당하는 승객을 골라 주세요.</p>
             )}
             <div className="actions">
-              <button className="button" disabled={layoutConflict || missingRecipients || aiBusy}>
-                {aiBusy ? '추천 후보를 고르는 중…' : '추천 조합 보기'}
+              <button className="button" disabled={layoutConflict || missingRecipients}>
+                추천 조합 보기
               </button>
             </div>
-            {aiNote && <p className="field-help" role="status">{aiNote}</p>}
+            {note && <p className="field-help" role="status">{note}</p>}
           </>
         )}
       </form>
@@ -324,15 +303,19 @@ export default function SeatRecommendation({ layout, common = false }) {
               {outcome.kept && <AlternativeConditions requests={outcome.requests} kept={outcome.kept} />}
               {outcome.top && (
                 <fieldset className="seat-conditions">
-                  <legend>추천 후보 {outcome.top.length}개 · 눌러서 좌석도에서 비교</legend>
+                  <legend>추천 순위 · 눌러서 좌석도에서 비교</legend>
                   {outcome.top.map((candidate, index) => (
                     <label className="option seat-alternative" key={candidate.seats.join()}>
                       <input type="radio" name="seat-candidate" checked={index === outcome.picked}
                         onChange={() => pickCandidate(outcome.top, index, outcome.requests)} />
                       <span className="seat-alternative-conditions">
-                        <strong>추천 {index + 1} · {candidate.seats.join(' · ')} · 종합 {candidate.score}점</strong>
-                        <span>화장실 {candidate.parts.lav} · 엔진 소음 {candidate.parts.quiet} · 출입문 {candidate.parts.door}</span>
-                        {candidate.reason && <span>{candidate.ai ? 'AI(Claude) · ' : ''}{candidate.reason}</span>}
+                        <strong className="seat-rank">
+                          <span className={'seat-rank-badge rank-' + (index + 1)}>{index + 1}위</span>
+                          {candidate.seats.join(' · ')}
+                        </strong>
+                        {reasons === null
+                          ? <span className="seat-rank-reason">추천 이유를 쓰는 중…</span>
+                          : reasons[index] && <span className="seat-rank-reason">{reasons[index]}</span>}
                       </span>
                     </label>
                   ))}
