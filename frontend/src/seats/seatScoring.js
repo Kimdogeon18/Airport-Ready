@@ -1,50 +1,24 @@
-// 좌석 조합 후보 찾기와 점수 (담당: 이윤성).
-// 1) 좌석마다 특징을 뽑는다: 위치(창가·통로·가운데), 화장실·갤리 바로 옆, 등받이 제한, 아기 요람 근처, 레그룸
-// 2) 사람이 고른 조건을 지키고 "피하고 싶은 자리"는 빼서 조합을 찾는다
-// 3) 좌석 점수 = 선호 점수(화장실·엔진 소음·출입문, 고른 순서가 중요도) − 비선호 감점 + 가점, 조합 점수 = 평균 − 일행 거리 감점
-// AI(Claude)는 상위 후보 중 3개를 고르고 좌석별 내역을 근거로 이유를 쓴다 (aiRecommend.js). AI 를 못 쓰면 점수 순 3개.
+// 좌석 조합 후보 찾기와 순위 (담당: 이윤성).
+// 1) 좌석마다 특징을 뽑는다: 위치, 화장실·갤리 바로 옆, 등받이 제한, 아기 요람 근처, 엔진 소음, 레그룸
+// 2) 사람이 고른 조건(화장실 가까이 포함)을 지키고 "피하고 싶은 자리"는 빼서 조합을 찾는다
+// 3) 좌석 점수 = 100 − 비선호 감점 + 레그룸 가점 (+ 동점이면 조용한 자리 조금 우선), 조합 = 평균 − 일행 거리 감점
+// 화면에는 점수를 보이지 않고 순위만 보여 준다.
 import { partyBlocks, partySeatMatches } from '../../../viewer/party.js'
 import { hasSeatTrait } from '../../../viewer/seatTraits.js'
 
-// 선호 점수: 좌석 데이터의 0~100 점수 (클수록 좋음). crawler/build_seats.py 가 만든다.
-export const SCORE_PREFERENCES = {
-  lav: ['화장실 가까이', (seat) => seat[3]],
-  quiet: ['엔진 소음 적게', (seat) => seat[7]],
-  door: ['빨리 내리기 (출입문 가까이)', (seat) => seat[4]],
-}
-
 // 비선호 요소: 항상 감점하고, "피하고 싶은 자리"로 고르면 아예 뺀다.
-// 감점 크기는 100점 만점 기준. 화장실을 원해도 "바로 옆"은 줄·냄새·문 소리 때문에 감점한다 (2~4열 거리가 가장 좋다).
+// 감점 크기는 100점 만점 기준. 화장실 가까이를 골라도 "바로 옆"은 줄·냄새·문 소리 때문에 감점한다.
 export const DISLIKES = {
   middle: { label: '가운데 자리', penalty: 12 },
   lavatory: { label: '화장실 바로 옆', penalty: 15 },
   galley: { label: '갤리(주방) 바로 옆', penalty: 10 },
   recline: { label: '등받이 제한 (뒤가 벽)', penalty: 12 },
   baby: { label: '아기 요람 근처', penalty: 6 },
-  loud: { label: '엔진 소음이 큰 자리', penalty: 0 },  // 소음은 선호 점수에 이미 있다. 피하기로 고르면 소음 40점 미만을 뺀다
+  loud: { label: '엔진 소음이 큰 자리', penalty: 10 },  // 엔진 소음 점수 40점 미만
 }
 const LEGROOM_BONUS = 6
 const LOUD_BELOW = 40
-
-// 순위별 가중치: 1순위 3, 2순위 2, 3순위 1 → 합이 1 이 되게. 아무것도 안 고르면 셋을 같은 비중으로.
-export function scoreWeights(order) {
-  const keys = order.length ? order : Object.keys(SCORE_PREFERENCES)
-  const raw = keys.map((key, index) => [key, order.length ? 3 - index : 1])
-  const total = raw.reduce((sum, [, w]) => sum + w, 0)
-  return Object.fromEntries(raw.map(([key, w]) => [key, w / total]))
-}
-
-// 선호 점수 = 가중 제곱근 평균 (power mean p=0.5).
-// 그냥 평균이면 "화장실 100·소음 20" 과 "60·60" 이 같은 60점이지만, 이 식은 52점 대 60점으로
-// 한쪽만 극단적인 자리보다 양쪽 다 괜찮은 중간 자리를 더 높게 친다. 점수가 없는 항목은 50점(보통)으로 본다.
-export function preferenceScore(seat, weights) {
-  let root = 0
-  for (const [key, w] of Object.entries(weights)) {
-    const value = SCORE_PREFERENCES[key][1](seat)
-    root += w * Math.sqrt(Math.max(0, value ?? 50))
-  }
-  return root * root
-}
+const QUIET_TIEBREAK = 0.05  // 감점이 같으면 엔진 소음 점수(0~100)가 높은 자리를 조금 앞에 (최대 +5)
 
 // 좌석 특징 (배치마다 한 번 계산). 시설은 [종류, 앞 열, 뒤 열, 쪽(L·C·R), 층] = "앞 열과 뒤 열 사이"에 있다.
 const featureCache = new WeakMap()
@@ -96,17 +70,15 @@ export function seatFeatures(layout) {
   return features
 }
 
-// 한 자리의 점수와 내역. options.ignore: 감점하지 않을 비선호 (예: 요람을 원하는 일행이면 아기 근처 감점 안 함)
-export function seatDetail(layout, id, weights, ignore = new Set()) {
+// 한 자리의 점수와 내역. ignore: 감점하지 않을 비선호 (예: 요람을 원하는 일행이면 아기 근처 감점 안 함)
+export function seatDetail(layout, id, ignore = new Set()) {
   const seat = layout.seats[id]
   const feature = seatFeatures(layout).get(id) ?? {}
-  const preference = preferenceScore(seat, weights)
-  const minus = Object.entries(DISLIKES).filter(([key, { penalty }]) => penalty && feature[key] && !ignore.has(key))
+  const minus = Object.entries(DISLIKES).filter(([key]) => feature[key] && !ignore.has(key))
   const plus = feature.legroom ? LEGROOM_BONUS : 0
-  const score = Math.max(0, Math.min(100, preference - minus.reduce((sum, [, d]) => sum + d.penalty, 0) + plus))
+  const score = 100 - minus.reduce((sum, [, d]) => sum + d.penalty, 0) + plus + QUIET_TIEBREAK * (seat[7] ?? 50)
   return {
     seat: id, position: feature.position ?? '', score: Math.round(score * 10) / 10,
-    preference: Math.round(preference), lav: seat[3] ?? null, quiet: seat[7] ?? null, door: seat[4] ?? null,
     minus: minus.map(([, d]) => `${d.label} -${d.penalty}`), plus: plus ? [`레그룸 +${plus}`] : [],
   }
 }
@@ -153,13 +125,13 @@ const BLOCKS_PER_SIZE = 40   // 점수 상위 블록만 조합한다 (조건 좌
 const MAX_COMBOS = 4000
 
 // 조건을 지키는 조합 후보를 점수 순으로.
-// 각 후보: { seats: [승객별 좌석], example: [블록], score, parts: {lav, quiet, door}, details: [좌석별 내역], split }
-export function findCandidates(layout, cabin, pattern, requests, location, weights, avoid = new Set(), limit = 12) {
+// 각 후보: { seats: [승객별 좌석], example: [블록], score, details: [좌석별 내역], split }
+export function findCandidates(layout, cabin, pattern, requests, location, avoid = new Set(), limit = 12) {
   const size = requests.length
   const ignore = new Set(requests.some((keys) => keys.includes('bassinet')) ? ['baby'] : [])
   const detail = new Map()
   const detailOf = (id) => {
-    if (!detail.has(id)) detail.set(id, seatDetail(layout, id, weights, ignore))
+    if (!detail.has(id)) detail.set(id, seatDetail(layout, id, ignore))
     return detail.get(id)
   }
   const all = partyBlocks(layout, cabin, size, true)
@@ -188,11 +160,9 @@ export function findCandidates(layout, cabin, pattern, requests, location, weigh
       let at = 0
       const example = chosen.map((block) => ({ ...block, people: block.ids.map(() => people[at++]) }))
       const details = seats.map(detailOf)
-      const average = (pick) => Math.round(details.reduce((sum, d) => sum + (pick(d) ?? 50), 0) / details.length)
       const split = splitPenalty(chosen)
       const score = Math.round((details.reduce((sum, d) => sum + d.score, 0) / details.length - split) * 10) / 10
-      results.push({ seats, example, score, split, details,
-        parts: { lav: average((d) => d.lav), quiet: average((d) => d.quiet), door: average((d) => d.door) } })
+      results.push({ seats, example, score, split, details })
       return
     }
     for (const block of pools.get(pieces[index])) {
@@ -217,5 +187,5 @@ export function findCandidates(layout, cabin, pattern, requests, location, weigh
     if (picked.length >= limit) break
     if (!picked.includes(candidate) && !overlaps(candidate, picked)) picked.push(candidate)
   }
-  return picked.sort((a, b) => b.score - a.score)
+  return picked  // 다시 점수순으로 섞지 않는다: 같은 열 후보는 뒤에 남겨 둔다
 }
