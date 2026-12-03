@@ -7,7 +7,7 @@ import {
   partyMatch, partyOptions, partySeatMatches, recommendParty,
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
-import { recommendTop3 } from './aiRecommend.js'
+import { USE_AI, fetchReasons, recommendTop3 } from './aiRecommend.js'
 import { DISLIKES } from './seatScoring.js'
 
 const recommendationCabins = ['Y', 'V']
@@ -50,6 +50,8 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [note, setNote] = useState('')
   const [avoid, setAvoid] = useState([])
   const preferencesField = useRef(null)
+  const reasonRequest = useRef(0)
+  const [reasons, setReasons] = useState(null)  // null: 쓰는 중, []: 없음
 
   const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
   const chosen = size === 1 ? options[0] : options.find(({ key }) => key === patternKey)
@@ -134,6 +136,12 @@ export default function SeatRecommendation({ layout, common = false }) {
       if (top.candidates.length) {
         pickCandidate(top.candidates, 0, requests)
         setNote(top.note || '')
+        // 순위는 바로 보여 주고, Claude 가 쓴 이유는 오는 대로 채운다 (조건을 바꿔 다시 누르면 이전 답은 버린다)
+        const ticket = ++reasonRequest.current
+        setReasons(USE_AI ? null : [])
+        fetchReasons({ layout, top: top.candidates, requests, avoid }).then((list) => {
+          if (ticket === reasonRequest.current) setReasons(list)
+        })
         setAlternativeIndex(null)
         return
       }
@@ -305,6 +313,9 @@ export default function SeatRecommendation({ layout, common = false }) {
                           <span className={'seat-rank-badge rank-' + (index + 1)}>{index + 1}위</span>
                           {candidate.seats.join(' · ')}
                         </strong>
+                        {reasons === null
+                          ? <span className="seat-rank-reason">추천 이유를 쓰는 중…</span>
+                          : reasons[index] && <span className="seat-rank-reason">{reasons[index]}</span>}
                       </span>
                     </label>
                   ))}

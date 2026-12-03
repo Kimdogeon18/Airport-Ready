@@ -1,8 +1,12 @@
 // 좌석 추천 1·2·3위 (담당: 이윤성).
-// seatScoring.js 가 조건을 지키고 피하고 싶은 자리를 뺀 조합을 찾아 순위를 매긴다. AI 는 쓰지 않는다.
-import { DISLIKES, findCandidates } from './seatScoring.js'
+// 순위: seatScoring.js 가 조건을 지키고 피하고 싶은 자리를 뺀 조합을 찾아 정한다 (코드).
+// 이유: Claude API 가 순위마다 추천 이유 한 줄을 쓴다 (backend/app/ai_seats.py). 순위는 바꾸지 않는다.
+// Claude 를 못 쓰면 이유 없이 순위만 보여 준다. 끄려면 USE_AI = false.
+import { DISLIKES, findCandidates, seatFeatures } from './seatScoring.js'
 
+export const USE_AI = true
 const PICKS = 3
+const AREAS = ['앞', '중간', '뒤']
 
 export function recommendTop3({ layout, cabin, pattern, requests, location, avoid = [] }) {
   let candidates = findCandidates(layout, cabin, pattern, requests, location, new Set(avoid))
@@ -13,4 +17,42 @@ export function recommendTop3({ layout, cabin, pattern, requests, location, avoi
     if (candidates.length) note = `피하고 싶은 자리(${avoid.map((key) => DISLIKES[key].label).join(', ')})를 모두 빼면 조합이 없어서, 되도록 피한 순서로 보여 드려요.`
   }
   return { candidates: candidates.slice(0, PICKS), note }
+}
+
+// Claude 에 넘길 좌석 사실 (점수 대신 사람이 읽을 수 있는 말)
+function seatFacts(layout, id) {
+  const seat = layout.seats[id]
+  const feature = seatFeatures(layout).get(id) ?? {}
+  const notes = []
+  if (seat[5] != null) notes.push(`화장실까지 ${seat[5]}열`)
+  if (seat[7] != null) notes.push(`엔진 조용함 ${seat[7]}점(100이 가장 조용)`)
+  for (const [key, { label }] of Object.entries(DISLIKES)) if (feature[key]) notes.push(label)
+  if (feature.legroom) notes.push('레그룸')
+  return { seat: id, position: feature.position ?? '', notes }
+}
+
+// 순위마다 이유 한 줄. 실패하면 빈 배열 (화면은 순위만 보여 준다)
+export async function fetchReasons({ layout, top, requests, avoid = [] }) {
+  if (!USE_AI || !top.length) return []
+  try {
+    const response = await fetch('/api/seat-recommendations/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        passengers: requests, avoid,
+        candidates: top.map((candidate) => ({
+          seats: candidate.seats,
+          area: AREAS[layout.seats[candidate.seats[0]]?.[0]] ?? '',
+          details: candidate.seats.map((id) => seatFacts(layout, id)),
+        })),
+      }),
+    })
+    const data = await response.json().catch(() => null)
+    if (!response.ok || !Array.isArray(data?.picks)) return []
+    const reasons = []
+    for (const { index, reason } of data.picks) reasons[index] = reason
+    return reasons
+  } catch {
+    return []
+  }
 }

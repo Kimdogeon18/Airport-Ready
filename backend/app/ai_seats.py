@@ -1,19 +1,16 @@
 """
-좌석 추천 후보 3개에 Claude API(유료)가 이유 문장만 붙이는 기능 (테스트 버전, AI 개입 최소) — 담당: 이윤성.
+좌석 추천 1·2·3위에 Claude API(유료)가 추천 이유 한 줄씩 붙이는 기능 — 담당: 이윤성.
 
 | 메서드 | 주소 | 하는 일 |
 |---|---|---|
-| POST | /api/seat-recommendations/ai | 코드가 고른 추천 3개(점수·좌석별 내역) → 각각의 이유 문장 |
+| POST | /api/seat-recommendations/ai | 코드가 고른 1·2·3위(좌석별 사실) → 순위마다 이유 한 줄 |
 
-- 조건(인원·배치·승객별 조건·점수 조건 순서)은 사람이 화면에서 고른다.
-- 조건을 지키는 조합 찾기와 좌석 점수는 화면 코드가 한다 (frontend/src/seats/seatScoring.js).
-  좌석 점수 = 선호 점수(화장실·엔진 소음·출입문, 순위 가중치) − 비선호 감점(가운데·화장실/갤리 옆·등받이 제한·요람 근처) + 레그룸 가점.
-- 추천 3개와 순서는 코드 점수로 정한다. Claude 는 순서를 바꾸지 않고 각 후보의 이유 문장만 쓴다.
-  Claude 를 못 쓰면 화면이 이유 없이 같은 3개를 보여 준다.
+- 조건(인원·배치·원하는 좌석 조건·피하고 싶은 자리)은 사람이 화면에서 고른다.
+- 조합 찾기와 순위는 화면 코드가 정한다 (frontend/src/seats/seatScoring.js). Claude 는 순위를 바꾸지 않는다.
+- Claude 를 못 쓰면 화면은 이유 없이 순위만 보여 준다.
 - 키: backend/.env 의 ANTHROPIC_API_KEY (깃허브에 올리지 않는다). 없으면 503.
-- 모델: CLAUDE_MODEL (기본 claude-opus-5-5), 생각 깊이: CLAUDE_EFFORT (기본 low — 데모용으로 빠르고 싸게).
-  요금은 쓴 만큼 나간다. 좌석·점수와 조건만 보내고 이름·예약 정보는 보내지 않는다.
-- 끄려면: aiRecommend.js 의 USE_AI = false, 또는 main.py 에서 이 라우터 한 줄을 뺀다.
+- 모델: CLAUDE_MODEL (기본 claude-opus-5-5), 생각 깊이: CLAUDE_EFFORT (기본 low — 빠르고 싸게).
+  요금은 쓴 만큼 나간다. 좌석 정보와 조건만 보내고 이름·예약 정보는 보내지 않는다.
 """
 import json
 
@@ -26,33 +23,28 @@ from app import settings
 router = APIRouter(prefix="/api/seat-recommendations", tags=["seat-recommendations"])
 
 KEYS = {
-    "window": "창가석", "aisle": "통로석", "legroom": "다리 공간 넓은 좌석", "bassinet": "요람 앞 좌석",
-    "pet": "반려동물 지정석", "exitRow": "비상구열", "front": "앞쪽 구역", "accessible": "장애인 지정석",
-    "bulkhead": "앞이 벽인 좌석",
+    "window": "창가석", "aisle": "통로석", "nearLavatory": "화장실 가까이(앞뒤 4~5열 안쪽)", "legroom": "다리 공간 넓은 좌석",
+    "bassinet": "요람 앞 좌석", "pet": "반려동물 지정석", "exitRow": "비상구열", "front": "앞쪽 구역",
+    "accessible": "장애인 지정석", "bulkhead": "앞이 벽인 좌석",
 }
-SCORES = {"lav": "화장실 가까움", "quiet": "엔진 소음 적음", "door": "출입문 가까움(빨리 내림)"}
+AVOID = {"middle": "가운데 자리", "lavatory": "화장실 바로 옆", "galley": "갤리 바로 옆", "recline": "등받이 제한",
+         "baby": "아기 요람 근처", "loud": "엔진 소음이 큰 자리"}
 PICKS = 3
 
-PROMPT = """너는 항공기 좌석 추천 설명 도우미다. 아래 후보 {picks}개는 계산으로 이미 고르고 순서까지 정한 추천이다.
-순서를 바꾸거나 빼지 말고, 각 후보마다 왜 이 순위인지 이유 문장만 쓴다.
+PROMPT = """너는 항공기 좌석 추천 설명 도우미다. 아래 1·2·3위는 계산으로 이미 정한 추천이다.
+순위를 바꾸거나 빼지 말고, 순위마다 이 자리를 추천하는 이유를 한국어 한 문장(40자 안팎)으로 쓴다.
 
-[일행] {size}명. 승객별 필수 조건: {passengers}
-[점수 조건과 중요도] {weights}
-[피하고 싶은 자리 (이미 뺌)] {avoid}
+[일행] {size}명. 승객별 원하는 조건: {passengers}
+[피하고 싶은 자리 (이미 뺐거나 되도록 뒤로 보냄)] {avoid}
 
-[점수 읽는 법]
-- 좌석 점수 = 선호 점수(위 중요도로 섞은 화장실·소음·출입문 점수, 0~100) − 비선호 감점 + 가점.
-  비선호 감점: 가운데 자리, 화장실 바로 옆(줄·냄새·문 소리), 갤리 바로 옆(소음·불빛), 등받이 제한(뒤가 벽), 아기 요람 근처.
-  가점: 레그룸. 각 좌석 뒤 괄호에 감점·가점 내역이 있다.
-- 후보 score = 좌석 점수 평균 − 일행이 멀리 떨어진 만큼의 감점(거리 감점).
+[쓰는 법]
+- 그 자리만의 장점을 좌석 정보에 있는 사실로 짚는다 (예: "화장실까지 3열이고 엔진에서 멀어 조용한 통로석").
+- 감수할 점이 있으면 짧게 덧붙인다 (예: "다만 둘 중 한 자리는 가운데예요").
+- 다른 순위와 겹치는 말만 반복하지 말고, 앞·중간·뒤 위치나 좌석 위치 차이를 살린다.
+- 점수, 순위 번호는 쓰지 않는다. 좌석 정보에 없는 사실은 지어내지 않는다. 존댓말(~예요/~해요)로 쓴다.
+- candidate 는 순위 번호(1부터)다.
 
-[이유 쓰는 법]
-- 후보마다 하나씩, candidate 는 후보 번호(1부터), reason 은 한국어 한두 문장.
-- 장점과 감수해야 하는 점을 좌석 내역에 있는 말과 숫자 그대로 짚는다 (예: "화장실 80점에 감점이 없고, 29B만 가운데 자리 -12").
-- 위 후보보다 낮은 이유가 있으면 좌석번호로 비교한다 (예: "29A보다 엔진 소음 점수가 낮다"). 후보 번호와 종합 score 는 쓰지 않는다.
-- 목록에 없는 숫자나 사실을 지어내지 않는다.
-
-[후보]
+[추천]
 {candidates}"""
 
 SCHEMA = {
@@ -68,49 +60,39 @@ SCHEMA = {
     "required": ["picks"],
     "additionalProperties": False,
 }
-AVOID = {"middle": "가운데 자리", "lavatory": "화장실 바로 옆", "galley": "갤리 바로 옆", "recline": "등받이 제한",
-         "baby": "아기 요람 근처", "loud": "엔진 소음이 큰 자리"}
 
 
 class SeatDetail(BaseModel):
     seat: str = Field(max_length=5)
     position: str = Field(default="", max_length=10)
-    score: float
-    notes: list[str] = Field(default_factory=list, max_length=8)
+    notes: list[str] = Field(default_factory=list, max_length=10)
 
 
 class Candidate(BaseModel):
     seats: list[str] = Field(min_length=1, max_length=4)
-    score: float
-    parts: dict[str, float]
-    split: float = 0
+    area: str = Field(default="", max_length=10)
     details: list[SeatDetail] = Field(default_factory=list, max_length=4)
 
 
 class AiSeatsIn(BaseModel):
     passengers: list[list[str]] = Field(min_length=1, max_length=4)
-    weights: dict[str, float] = Field(default_factory=dict)
     avoid: list[str] = Field(default_factory=list, max_length=6)
-    candidates: list[Candidate] = Field(min_length=1, max_length=15)
+    candidates: list[Candidate] = Field(min_length=1, max_length=PICKS)
 
 
 def build_prompt(body: AiSeatsIn) -> str:
     people = "; ".join(f"승객 {i + 1}: {', '.join(KEYS[k] for k in p if k in KEYS) or '없음'}"
                        for i, p in enumerate(body.passengers))
-    weights = ", ".join(f"{SCORES[k]} {round(w * 100)}%" for k, w in body.weights.items() if k in SCORES) or "없음"
     lines = []
     for i, c in enumerate(body.candidates, 1):
-        parts = ", ".join(f"{SCORES[k]} {round(v)}" for k, v in c.parts.items() if k in SCORES)
         if c.details:
-            seats = ", ".join(f"승객 {j + 1} {d.seat}({d.position} {d.score}점" + (f": {', '.join(d.notes)}" if d.notes else "") + ")"
+            seats = "; ".join(f"승객 {j + 1} {d.seat}({d.position}" + (f", {', '.join(d.notes)}" if d.notes else "") + ")"
                               for j, d in enumerate(c.details))
         else:
             seats = ", ".join(f"승객 {j + 1} {s}" for j, s in enumerate(c.seats))
-        split = f" | 거리 감점 -{c.split:g}" if c.split else ""
-        lines.append(f"{i}. {seats} | score {c.score}{split} | 평균 {parts}")
+        lines.append(f"{i}. {c.area + ' 구역 | ' if c.area else ''}{seats}")
     avoid = ", ".join(AVOID[k] for k in body.avoid if k in AVOID) or "없음"
-    return PROMPT.format(picks=min(PICKS, len(body.candidates)), size=len(body.passengers), passengers=people,
-                         weights=weights, avoid=avoid, candidates="\n".join(lines))
+    return PROMPT.format(size=len(body.passengers), passengers=people, avoid=avoid, candidates="\n".join(lines))
 
 
 def ask_ai(prompt: str) -> dict:
@@ -151,7 +133,7 @@ def ask_ai(prompt: str) -> dict:
 
 
 def clean(raw: dict, count: int) -> dict:
-    """후보 번호를 0부터로 바꾸고, 범위 밖·중복은 버리고, 최대 3개."""
+    """순위 번호를 0부터로 바꾸고, 범위 밖·중복은 버린다."""
     picks, seen = [], set()
     for p in raw.get("picks") if isinstance(raw.get("picks"), list) else []:
         if not isinstance(p, dict):
