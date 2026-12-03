@@ -119,6 +119,8 @@ export function partyOptions(layout, cabinClass, size, sameDeck = true) {
 export const PARTY_PREFERENCES = {
   window: ["창가석", seat => hasSeatTrait(seat, "window")],
   aisle: ["통로석", seat => hasSeatTrait(seat, "aisle")],
+  // 이코노미가 쓰는 화장실까지 열 거리(seat[5], 0.5 = 바로 앞뒤 열)가 4.5 이하 = 화장실 앞뒤 4~5열 안쪽
+  nearLavatory: ["화장실 가까이 (앞뒤 4~5열 안쪽)", seat => seat?.[5] != null && seat[5] <= 4.5],
   legroom: ["엑스트라 레그룸 표시", seat => hasSeatTrait(seat, "extra_legroom")],
   bassinet: ["요람 앞 좌석", seat => hasSeatTrait(seat, "bassinet")],
   pet: ["반려동물 지정 좌석", seat => hasSeatRestriction(seat, "pet_designated")],
