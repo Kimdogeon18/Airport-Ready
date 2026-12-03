@@ -122,6 +122,7 @@ function seatPeople(layout, ids, requests, avoid) {
 }
 
 const BLOCKS_PER_SIZE = 40   // 점수 상위 블록만 조합한다 (조건 좌석이 있는 블록은 따로 더한다)
+const BLOCKS_PER_ZONE = 15
 const MAX_COMBOS = 4000
 
 // 조건을 지키는 조합 후보를 점수 순으로.
@@ -142,7 +143,9 @@ export function findCandidates(layout, cabin, pattern, requests, location, avoid
     const usable = all[piece].filter((block) => block.ids.every((id) => requests.some((keys) => fits(layout, id, keys, avoid))))
     const ranked = [...usable].sort((a, b) => blockScore(b) - blockScore(a))
     const special = ranked.filter((block) => block.ids.some((id) => wanted.some((keys) => fits(layout, id, keys, avoid))))
-    pools.set(piece, [...new Set([...ranked.slice(0, BLOCKS_PER_SIZE), ...special.slice(0, BLOCKS_PER_SIZE)])])
+    // 구역(앞·중간·뒤)마다 상위 블록도 넣어서, 점수가 비슷하면 뒤쪽 자리도 후보가 되게 한다
+    const byZone = [0, 1, 2].flatMap((zone) => ranked.filter((block) => layout.seats[block.ids[0]]?.[0] === zone).slice(0, BLOCKS_PER_ZONE))
+    pools.set(piece, [...new Set([...ranked.slice(0, BLOCKS_PER_SIZE), ...special.slice(0, BLOCKS_PER_SIZE), ...byZone])])
   }
   const pieces = [...pattern].sort((a, b) => b - a)
   const results = []
@@ -175,17 +178,27 @@ export function findCandidates(layout, cabin, pattern, requests, location, avoid
   }
   search(0, [])
   results.sort((a, b) => b.score - a.score)
-  // 비슷한 후보만 나오지 않게: 좌석이 절반 넘게 겹치면 빼고, 같은 열(들)에 앉는 후보는 뒤로 미룬다 (예: 29A 와 29J)
+  // 비슷한 후보만 나오지 않게 고른다. 1위는 점수가 가장 높은 조합.
+  // 그다음은 앞서 고른 것과 (1) 구역(앞·중간·뒤)도 좌석 글자(A·B·C…)도 다른 조합 → (2) 글자만 다른 조합
+  // → (3) 구역만 다른 조합 → (4) 열만 다른 조합 → (5) 좌석이 절반 넘게 겹치지만 않는 조합 순서로 채운다.
+  const zonesOf = (candidate) => [...new Set(candidate.seats.map((id) => layout.seats[id]?.[0]))].sort().join()
+  const lettersOf = (candidate) => [...new Set(candidate.seats.map((id) => id.replace(/^\d+/, '')))].sort().join()
   const rowsOf = (candidate) => [...new Set(candidate.example.map((block) => block.row.joinKey))].sort().join()
   const overlaps = (candidate, list) => list.some((other) => candidate.seats.filter((id) => other.seats.includes(id)).length * 2 > size)
+  const differs = (key) => (candidate, list) => list.every((other) => key(other) !== key(candidate))
+  const passes = [
+    (c, list) => differs(zonesOf)(c, list) && differs(lettersOf)(c, list),
+    differs(lettersOf),
+    differs(zonesOf),
+    differs(rowsOf),
+    () => true,
+  ]
   const picked = []
-  for (const candidate of results) {
-    if (picked.length >= limit) break
-    if (!overlaps(candidate, picked) && !picked.some((other) => rowsOf(other) === rowsOf(candidate))) picked.push(candidate)
-  }
-  for (const candidate of results) {
-    if (picked.length >= limit) break
-    if (!picked.includes(candidate) && !overlaps(candidate, picked)) picked.push(candidate)
+  for (const pass of passes) {
+    for (const candidate of results) {
+      if (picked.length >= limit) break
+      if (!picked.includes(candidate) && !overlaps(candidate, picked) && pass(candidate, picked)) picked.push(candidate)
+    }
   }
   return picked  // 다시 점수순으로 섞지 않는다: 같은 열 후보는 뒤에 남겨 둔다
 }
