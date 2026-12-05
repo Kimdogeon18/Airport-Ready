@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Panel from '../components/Panel.jsx'
 import SeatMap from './SeatMap.jsx'
 import SeatPatternCards, { SeatPatternPreview } from './SeatPatternCards.jsx'
@@ -8,7 +8,7 @@ import {
 } from '../../../viewer/party.js'
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
 import { recommendTop3 } from './aiRecommend.js'
-import { SCORE_PREFERENCES } from './seatScoring.js'
+import { SCORE_PREFERENCES, ZONE_LABELS } from './seatScoring.js'
 
 const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
@@ -51,6 +51,17 @@ export default function SeatRecommendation({ layout, common = false }) {
   const [aiNote, setAiNote] = useState('')
   const [scoreOrder, setScoreOrder] = useState([])
   const preferencesField = useRef(null)
+  const reviewRequest = useRef(null)
+  useEffect(() => () => reviewRequest.current?.abort(), [])
+
+  function clearRecommendation() {
+    reviewRequest.current?.abort()
+    reviewRequest.current = null
+    setAiBusy(false)
+    setAiNote('')
+    setOutcome(null)
+    setAlternativeIndex(null)
+  }
 
   const options = useMemo(() => partyOptions(layout, cabin, size, !splitDecks), [layout, cabin, size, splitDecks])
   const chosen = size === 1 ? options[0] : options.find(({ key }) => key === patternKey)
@@ -86,7 +97,7 @@ export default function SeatRecommendation({ layout, common = false }) {
     setSameRow(false)
     setSplitDecks(false)
     setRecipients({})
-    setOutcome(null)
+    clearRecommendation()
   }
 
   function togglePreference(key, checked) {
@@ -96,7 +107,7 @@ export default function SeatRecommendation({ layout, common = false }) {
       else delete next[key]
       return next
     })
-    setOutcome(null)
+    clearRecommendation()
   }
 
   function togglePassenger(key, person, checked) {
@@ -104,7 +115,7 @@ export default function SeatRecommendation({ layout, common = false }) {
       ...previous,
       [key]: checked ? [...previous[key], person] : previous[key].filter((index) => index !== person),
     }))
-    setOutcome(null)
+    clearRecommendation()
   }
 
   function movePriorityUp(key) {
@@ -115,12 +126,12 @@ export default function SeatRecommendation({ layout, common = false }) {
     reordered[index] = previousKey
     reordered[previousIndex] = key
     setRecipients(Object.fromEntries(reordered.map((item) => [item, recipients[item]])))
-    setOutcome(null)
+    clearRecommendation()
   }
 
   function toggleScore(key, checked) {
     setScoreOrder((previous) => checked ? [...previous, key] : previous.filter((item) => item !== key))
-    setOutcome(null)
+    clearRecommendation()
   }
 
   function moveScoreUp(key) {
@@ -130,49 +141,77 @@ export default function SeatRecommendation({ layout, common = false }) {
       ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
       return next
     })
-    setOutcome(null)
+    clearRecommendation()
   }
 
   function pickCandidate(top, index, requests) {
     const candidate = top[index]
-    setOutcome({ result: { example: candidate.example, eligible: new Set(candidate.seats) }, top, picked: index, alternatives: [], requests })
+    setOutcome({ result: { example: candidate.example, eligible: new Set(candidate.seats) }, top, picked: index, alternatives: [], requests, kept: outcome?.kept })
   }
 
-  async function submit(event) {
+  async function review(requests, kept) {
+    const controller = new AbortController()
+    reviewRequest.current?.abort()
+    reviewRequest.current = controller
+    setAiBusy(true)
+    setAiNote('AI 최종 검토 중이에요. 먼저 계산된 추천을 확인할 수 있어요.')
+    const apply = (top) => {
+      if (controller.signal.aborted || reviewRequest.current !== controller) return
+      if (top.candidates.length) {
+        const candidate = top.candidates[0]
+        setOutcome({
+          result: { example: candidate.example, eligible: new Set(candidate.seats) },
+          top: top.candidates, picked: 0, alternatives: [], requests: kept ? outcome.requests : requests, kept,
+        })
+      }
+    }
+    try {
+      const top = await recommendTop3({
+        layout, cabin, pattern: chosen.pattern, requests, location, scoreOrder,
+        signal: controller.signal, onLocal: apply,
+      })
+      if (controller.signal.aborted || reviewRequest.current !== controller) return
+      apply(top)
+      setAiNote(top.note || (top.candidates.length ? 'AI 최종 검토를 반영했어요.' : ''))
+      if (!top.candidates.length) {
+        const blocks = partyBlocks(layout, cabin, size, true)
+        const recommendation = recommendParty(layout, blocks, chosen.pattern, priorities, requests, location)
+        setOutcome({ ...recommendation, requests })
+      }
+      setAlternativeIndex(null)
+    } catch {
+      if (!controller.signal.aborted) setAiNote('추천 처리 중 오류가 발생했어요. 다시 시도해 주세요.')
+    } finally {
+      if (reviewRequest.current === controller) {
+        setAiBusy(false)
+        reviewRequest.current = null
+      }
+    }
+  }
+
+  function submit(event) {
     event.preventDefault()
     if (!chosen || layoutConflict || missingRecipients || aiBusy) return
     const requests = people.map((person) => priorities.filter((key) => recipients[key].includes(person)))
-    setAiNote('')
-    // 후보 3개 (점수 계산 + AI 선택). 후보 배치 공통 추천(common)은 좌석번호가 실제 자리가 아니라 기존 계산만 쓴다.
-    // 조건을 다 지키는 조합이 없으면 아래 기존 계산이 "양보할 조건" 대안을 보여 준다.
     if (!common) {
-      setAiBusy(true)
-      const top = await recommendTop3({ layout, cabin, pattern: chosen.pattern, requests, location, scoreOrder })
-      setAiBusy(false)
-      if (top.candidates.length) {
-        pickCandidate(top.candidates, 0, requests)
-        setAiNote(top.note || '')
-        setAlternativeIndex(null)
-        return
-      }
+      void review(requests)
+      return
     }
     const blocks = partyBlocks(layout, cabin, size, true)
-    const recommendation = recommendParty(layout, blocks, chosen.pattern, priorities, requests, location)
-    setOutcome({ ...recommendation, requests })
+    setOutcome({ ...recommendParty(layout, blocks, chosen.pattern, priorities, requests, location), requests })
     setAlternativeIndex(null)
   }
 
   function acceptAlternative() {
     const alternative = outcome.alternatives[alternativeIndex]
     if (!alternative) return
+    if (!common) {
+      void review(alternative, alternative)
+      return
+    }
     const blocks = partyBlocks(layout, cabin, size, true)
     const result = matchPartyPassengers(layout, blocks, chosen.pattern, alternative, location)
-    setOutcome({
-      result,
-      alternatives: [],
-      requests: outcome.requests,
-      kept: alternative,
-    })
+    setOutcome({ result, alternatives: [], requests: outcome.requests, kept: alternative })
   }
 
   return (
@@ -203,7 +242,7 @@ export default function SeatRecommendation({ layout, common = false }) {
             onSelect={(key) => {
               if (key === patternKey) return
               setPatternKey(key)
-              setOutcome(null)
+              clearRecommendation()
             }}
           />
         )}
@@ -211,7 +250,7 @@ export default function SeatRecommendation({ layout, common = false }) {
           <label className="option">
             <input type="checkbox" checked={sameRow} onChange={(event) => {
               setSameRow(event.target.checked)
-              setOutcome(null)
+              clearRecommendation()
             }} />
             모두 같은 열에 앉기
           </label>
@@ -224,7 +263,7 @@ export default function SeatRecommendation({ layout, common = false }) {
             <input type="checkbox" checked={splitDecks} onChange={(event) => {
               setSplitDecks(event.target.checked)
               setSameRow(false)
-              setOutcome(null)
+              clearRecommendation()
             }} />
             다른 층에 나눠 앉아도 괜찮아요
           </label>
@@ -300,7 +339,7 @@ export default function SeatRecommendation({ layout, common = false }) {
                     ))}
                   </ol>
                 )}
-                <p className="field-help">여러 개를 고르면 서로 양보한 중간 자리가 점수가 높아요. 안 고르면 셋을 같은 비중으로 봐요.</p>
+                <p className="field-help">여러 개를 고르면 각 항목을 함께 고려해요. 안 고르면 셋을 같은 비중으로 봐요.</p>
               </fieldset>
             )}
             {missingRecipients && (
@@ -308,7 +347,7 @@ export default function SeatRecommendation({ layout, common = false }) {
             )}
             <div className="actions">
               <button className="button" disabled={layoutConflict || missingRecipients || aiBusy}>
-                {aiBusy ? '추천 후보를 고르는 중…' : '추천 조합 보기'}
+                {aiBusy ? 'AI 최종 검토 중…' : '추천 조합 보기'}
               </button>
             </div>
             {aiNote && <p className="field-help" role="status">{aiNote}</p>}
@@ -325,13 +364,16 @@ export default function SeatRecommendation({ layout, common = false }) {
               {outcome.top && (
                 <fieldset className="seat-conditions">
                   <legend>추천 후보 {outcome.top.length}개 · 눌러서 좌석도에서 비교</legend>
+                  <p className="field-help">우선 추천과 위치가 다른 비교 후보예요. 구역에 따라 점수 차이가 있을 수 있어요.</p>
                   {outcome.top.map((candidate, index) => (
                     <label className="option seat-alternative" key={candidate.seats.join()}>
                       <input type="radio" name="seat-candidate" checked={index === outcome.picked}
                         onChange={() => pickCandidate(outcome.top, index, outcome.requests)} />
                       <span className="seat-alternative-conditions">
-                        <strong>추천 {index + 1} · {candidate.seats.join(' · ')} · 종합 {candidate.score}점</strong>
-                        <span>화장실 {candidate.parts.lav} · 엔진 소음 {candidate.parts.quiet} · 출입문 {candidate.parts.door}</span>
+                        <strong>추천 {index + 1} · {candidate.seats.join(' · ')} · 종합 {candidate.score == null ? '미확인' : candidate.score + '점'}</strong>
+                        <span>{ZONE_LABELS[candidate.zone] || '구역 미확인'}</span>
+                        <span>화장실 {candidate.parts.lav ?? '미확인'} · 엔진 소음 {candidate.parts.quiet ?? '미확인'} · 출입문 {candidate.parts.door ?? '미확인'}</span>
+                        <span>선택한 점수 항목의 정보 확인률 {candidate.coverage}%</span>
                         {candidate.reason && <span>{candidate.ai ? 'AI(Claude) · ' : ''}{candidate.reason}</span>}
                       </span>
                     </label>
@@ -379,7 +421,7 @@ export default function SeatRecommendation({ layout, common = false }) {
               <div className="actions">
                 <button className="button" type="button" disabled={alternativeIndex === null} onClick={acceptAlternative}>이 대안으로 보기</button>
                 <button className="button secondary" type="button" onClick={() => {
-                  setOutcome(null)
+                  clearRecommendation()
                   setAlternativeIndex(null)
                   preferencesField.current?.focus()
                 }}>조건 다시 고르기</button>

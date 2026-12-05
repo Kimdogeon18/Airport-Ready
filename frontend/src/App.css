@@ -114,6 +114,7 @@ details summary { cursor: pointer; }
 .footer { display: flex; justify-content: space-between; gap: 12px; padding: 19px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
 @media (min-width: 921px) {
+  body { zoom: 0.85; }
   .header-inner, .footer { width: min(var(--travel-width), calc(100% - 64px)); }
   .workspace.travel-workspace { width: 100%; min-height: 0; padding-block: 0 32px; }
 }

@@ -134,7 +134,7 @@ export function partySeatMatches(seat, key) {
   return Boolean(PARTY_PREFERENCES[key][1](seat));
 }
 
-export function matchPartyPassengers(layout, blocks, pattern, passengers, location, exampleOnly = false) {
+export function passengerBlocks(layout, blocks, pattern, passengers) {
   const peopleBySeat = new Map();
   for (const { ids: [id] } of blocks[1]) {
     const seat = layout.seats[id];
@@ -179,7 +179,12 @@ export function matchPartyPassengers(layout, blocks, pattern, passengers, locati
     });
   });
   if (pattern.some(size => !pools[size].length)) return null;
-  return partyMatch(pools, pattern, { ...location, exampleOnly });
+  return pools;
+}
+
+export function matchPartyPassengers(layout, blocks, pattern, passengers, location, exampleOnly = false) {
+  const pools = passengerBlocks(layout, blocks, pattern, passengers);
+  return pools ? partyMatch(pools, pattern, { ...location, exampleOnly }) : null;
 }
 
 export function recommendParty(layout, blocks, pattern, priorities, passengers, location) {

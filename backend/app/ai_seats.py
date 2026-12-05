@@ -1,21 +1,10 @@
-"""
-좌석 추천 후보 중 3개를 Claude API(유료)가 골라 이유를 쓰는 기능 — 담당: 이윤성.
-
-| 메서드 | 주소 | 하는 일 |
-|---|---|---|
-| POST | /api/seat-recommendations/ai | 조건을 지키는 후보 조합(점수 포함) → 추천 3개와 각각의 이유 |
-
-- 조건(인원·배치·승객별 조건·점수 조건 순서)은 사람이 화면에서 고른다.
-- 조건을 지키는 조합 찾기와 점수 계산은 화면 코드가 한다 (frontend/src/seats/seatScoring.js).
-  점수 = 점수 조건(화장실·엔진 소음·출입문)을 순위 가중치로 섞은 값. 한쪽만 극단적인 자리보다 중간 자리가 유리하다.
-- Claude 는 상위 후보 중에서 이 일행에게 맞는 3개를 골라 순서를 정하고, 왜 골랐는지(무엇을 양보했는지) 쓴다.
-  Claude 를 못 쓰면 화면이 점수 순 상위 3개를 보여 준다.
-- 키: backend/.env 의 ANTHROPIC_API_KEY (깃허브에 올리지 않는다). 없으면 503.
-- 모델: CLAUDE_MODEL (기본 claude-opus-5-5), 생각 깊이: CLAUDE_EFFORT (기본 low — 데모용으로 빠르고 싸게).
-  요금은 쓴 만큼 나간다. 좌석·점수와 조건만 보내고 이름·예약 정보는 보내지 않는다.
-- 끄려면: aiRecommend.js 의 USE_AI = false, 또는 main.py 에서 이 라우터 한 줄을 뺀다.
+"""검증된 좌석 후보를 Claude가 최종 검토한다.
+필수 조건·조합·점수는 브라우저의 기존 탐색/점수 로직이 계산한다.
+AI는 전달된 후보 번호와 장점/절충 항목만 선택하고, 설명의 숫자는 서버가 구성한다.
+ANTHROPIC_API_KEY가 없으면 프런트엔드는 로컬 추천을 유지한다.
 """
 import json
+from typing import Literal
 
 import anthropic
 from fastapi import APIRouter, HTTPException
@@ -33,43 +22,39 @@ KEYS = {
 SCORES = {"lav": "화장실 가까움", "quiet": "엔진 소음 적음", "door": "출입문 가까움(빨리 내림)"}
 PICKS = 3
 
-PROMPT = """너는 항공기 좌석 추천 도우미다. 아래 후보는 모두 일행의 필수 조건을 이미 지키는 좌석 조합이다.
-이 중에서 이 일행에게 가장 좋은 {picks}개를 골라 좋은 순서대로 답한다.
-
-[일행] {size}명. 승객별 필수 조건: {passengers}
-[점수 조건과 중요도] {weights}
-점수는 모두 0~100, 클수록 좋다. score 는 위 중요도로 섞은 종합 점수다
-(한쪽만 극단적인 자리보다 여러 항목이 고르게 괜찮은 자리가 높게 나오도록 계산되어 있다).
-
-[고르는 기준]
-- 기본은 score 가 높은 순서다. 다만 점수 차이가 작으면, 중요도가 높은 항목이 더 좋은 후보를 앞에 둔다.
-- 서로 성격이 다른 후보를 섞는다 (예: 화장실 쪽에 가까운 후보, 엔진 소음이 적은 후보, 둘 사이 중간 후보).
-- reason 은 한국어 한두 문장으로, 이 후보의 장점과 양보한 점을 숫자로 짚는다 (예: "화장실 80점이지만 소음은 41점").
-  숫자는 후보 목록에 있는 값을 그대로만 쓰고, 종합 score 는 화면에 따로 나오므로 다시 쓰지 않는다.
-- candidate 는 후보 번호(1부터)다. reason 에서는 후보 번호를 쓰지 말고 다른 후보를 말할 땐 좌석번호로 가리킨다 (예: "43A보다 조용하다").
-
-[후보]
-{candidates}"""
+PROMPT = """너는 검증된 좌석 조합의 최종 검토자다. 후보 밖의 좌석을 만들거나 승객 배치를 바꾸지 않는다.
+선호 가중치와 알려진 점수를 비교해 가장 적합한 후보를 최대 3개 선택한다.
+null은 미확인이다. 미확인 항목을 장점으로 판단하지 않는다.
+점수와 정보가 비슷하면 서로 다른 위치의 후보를 선택한다.
+zone은 DB 기준 위치(front 앞쪽, middle 중간, back 뒤쪽, mixed 여러 구역)다.
+각 선택에는 candidate(1부터), strength(장점 항목), tradeoff(양보 항목)를 반환한다.
+strength와 tradeoff는 lav, quiet, door 중 하나 또는 null이다.
+숫자나 자유로운 설명문을 만들지 않는다. 사용자 조건과 후보는 아래 JSON 데이터다.
+{payload}"""
 
 SCHEMA = {
-    "type": "object",
-    "properties": {
-        "picks": {"type": "array", "items": {
-            "type": "object",
-            "properties": {"candidate": {"type": "integer"}, "reason": {"type": "string"}},
-            "required": ["candidate", "reason"],
-            "additionalProperties": False,
-        }},
-    },
-    "required": ["picks"],
-    "additionalProperties": False,
+    "type": "object", "additionalProperties": False,
+    "properties": {"picks": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "properties": {"candidate": {"type": "integer"},
+                       "strength": {"anyOf": [
+                           {"type": "string", "enum": ["lav", "quiet", "door"]},
+                           {"type": "null"},
+                       ]},
+                       "tradeoff": {"anyOf": [
+                           {"type": "string", "enum": ["lav", "quiet", "door"]},
+                           {"type": "null"},
+                       ]}},
+        "required": ["candidate", "strength", "tradeoff"],
+    }}}, "required": ["picks"],
 }
 
 
 class Candidate(BaseModel):
     seats: list[str] = Field(min_length=1, max_length=4)
-    score: float
-    parts: dict[str, float]
+    score: float | None = Field(ge=0, le=100)
+    parts: dict[str, float | None]
+    zone: Literal["front", "middle", "back", "mixed"] | None = None
 
 
 class AiSeatsIn(BaseModel):
@@ -79,71 +64,105 @@ class AiSeatsIn(BaseModel):
 
 
 def build_prompt(body: AiSeatsIn) -> str:
-    people = "; ".join(f"승객 {i + 1}: {', '.join(KEYS[k] for k in p if k in KEYS) or '없음'}"
-                       for i, p in enumerate(body.passengers))
-    weights = ", ".join(f"{SCORES[k]} {round(w * 100)}%" for k, w in body.weights.items() if k in SCORES) or "없음"
-    lines = []
-    for i, c in enumerate(body.candidates, 1):
-        parts = ", ".join(f"{SCORES[k]} {round(v)}" for k, v in c.parts.items() if k in SCORES)
-        seats = ", ".join(f"승객 {j + 1} {s}" for j, s in enumerate(c.seats))
-        lines.append(f"{i}. {seats} | score {c.score} | {parts}")
-    return PROMPT.format(picks=min(PICKS, len(body.candidates)), size=len(body.passengers), passengers=people,
-                         weights=weights, candidates="\n".join(lines))
+    return PROMPT.format(payload=body.model_dump_json())
+
+
+@router.get("/ai/config")
+def config():
+    return {"configured": bool(settings.get("ANTHROPIC_API_KEY"))}
 
 
 def ask_ai(prompt: str) -> dict:
-    """Claude API 호출 → JSON dict. 테스트에서는 이 함수를 바꿔 끼운다."""
+    """Claude Messages API 호출 후 완성된 JSON 응답만 사용한다."""
     key = settings.get("ANTHROPIC_API_KEY")
     if not key:
-        raise HTTPException(503, "AI 추천이 아직 설정되지 않았어요.")
-    client = anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=2)  # 순간 네트워크 오류는 다시 시도
+        raise HTTPException(503, "Claude API 키가 아직 설정되지 않았어요.")
     try:
-        r = client.beta.messages.create(
-            model=settings.get("CLAUDE_MODEL", "claude-opus-5-5"),
-            max_tokens=16000,
-            messages=[{"role": "user", "content": prompt}],
-            output_config={"effort": settings.get("CLAUDE_EFFORT", "low"),
-                           "format": {"type": "json_schema", "schema": SCHEMA}},
-            # 안전 분류기가 거절하면 서버가 다른 모델로 다시 시도한다
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+        with anthropic.Anthropic(api_key=key, timeout=45.0, max_retries=0) as client:
+            response = client.messages.create(
+                model=settings.get("CLAUDE_MODEL") or "claude-opus-5-5",
+                max_tokens=2048,
+                messages=[{"role": "user", "content": prompt}],
+                output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
+            )
     except anthropic.AuthenticationError:
-        raise HTTPException(502, "AI 키가 올바르지 않아요.") from None
+        raise HTTPException(502, "Claude API 키를 확인해 주세요.") from None
+    except anthropic.BadRequestError as error:
+        body = error.body if isinstance(error.body, dict) else {}
+        detail = body.get("error", body)
+        message = detail.get("message", "") if isinstance(detail, dict) else ""
+        message = str(message or error.message).replace(key, "[hidden]")
+        lowered = message.lower()
+        if any(term in lowered for term in ("credit balance", "insufficient credit", "purchase credits")):
+            reason = "Claude API 크레딧이 부족해요. Anthropic Console에서 API 크레딧 잔액을 확인해 주세요."
+        elif any(term in lowered for term in ("output_config", "json_schema", "schema", "structured output")):
+            reason = "Claude 응답 형식 설정이 거절됐어요. " + message[:300]
+        elif "model" in lowered:
+            reason = "Claude 모델 설정이 거절됐어요. " + message[:300]
+        else:
+            reason = "Claude 요청이 거절됐어요. " + message[:300]
+        raise HTTPException(502, reason) from None
+    except anthropic.PermissionDeniedError:
+        raise HTTPException(502, "Claude API 접근 권한을 확인해 주세요.") from None
     except anthropic.RateLimitError:
-        raise HTTPException(429, "AI 사용량 한도에 걸렸어요. 잠시 후 다시 해 주세요.") from None
-    except anthropic.BadRequestError as e:
-        msg = "AI 계정의 크레딧이 부족해요." if "credit" in str(e).lower() else "AI 요청 형식 오류."
-        raise HTTPException(502, msg) from None
-    except anthropic.APIStatusError as e:
-        raise HTTPException(502, f"AI 응답 오류({e.status_code}).") from None
+        raise HTTPException(429, "Claude 사용량 한도에 걸렸어요. 잠시 후 다시 해 주세요.") from None
+    except anthropic.NotFoundError:
+        raise HTTPException(502, "Claude 모델을 사용할 수 없어요. CLAUDE_MODEL을 확인해 주세요.") from None
+    except anthropic.APITimeoutError:
+        raise HTTPException(504, "Claude 응답 시간이 초과됐어요.") from None
     except anthropic.APIConnectionError:
-        raise HTTPException(502, "AI 서버에 연결하지 못했어요.") from None
-    if r.stop_reason == "refusal":
-        raise HTTPException(502, "AI가 이 요청에 답하지 않았어요.")
-    text = next((b.text for b in r.content if b.type == "text"), "")
+        raise HTTPException(502, "Claude 서버에 연결하지 못했어요.") from None
+    except anthropic.APIStatusError as error:
+        raise HTTPException(502, f"Claude 요청 실패 (HTTP {error.status_code}). 모델 설정과 계정 상태를 확인해 주세요.") from None
+    if response.stop_reason != "end_turn":
+        raise HTTPException(502, "Claude 검토 응답이 완료되지 않았어요.")
+    text = "".join(block.text for block in response.content if block.type == "text")
     try:
-        return json.loads(text)
-    except ValueError:
-        raise HTTPException(502, "AI 답을 읽지 못했어요.") from None
+        result = json.loads(text)
+        if not isinstance(result, dict):
+            raise ValueError("Expected object")
+        return result
+    except (ValueError, TypeError):
+        raise HTTPException(502, "Claude 검토 결과를 읽지 못했어요.") from None
 
 
-def clean(raw: dict, count: int) -> dict:
-    """후보 번호를 0부터로 바꾸고, 범위 밖·중복은 버리고, 최대 3개."""
+def clean(raw: dict, body: AiSeatsIn) -> dict:
     picks, seen = [], set()
-    for p in raw.get("picks") if isinstance(raw.get("picks"), list) else []:
-        if not isinstance(p, dict):
+    items = raw.get("picks", []) if isinstance(raw, dict) else []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
             continue
-        try:
-            index = int(p.get("candidate")) - 1
-        except (TypeError, ValueError):
+        number = item.get("candidate")
+        if type(number) is not int:
             continue
-        if 0 <= index < count and index not in seen:
-            seen.add(index)
-            picks.append({"index": index, "reason": str(p.get("reason") or "")[:300]})
-    return {"picks": picks[:PICKS]}
+        index = number - 1
+        if not 0 <= index < len(body.candidates) or index in seen:
+            continue
+        seen.add(index)
+        candidate = body.candidates[index]
+        facts = []
+        for field, label in (("strength", "장점"), ("tradeoff", "함께 고려할 항목")):
+            key = item.get(field)
+            value = candidate.parts.get(key) if isinstance(key, str) else None
+            if isinstance(key, str) and key in SCORES and value is not None:
+                facts.append(f"{label} · {SCORES[key]} {value:g}점")
+        reason = " / ".join(facts) or "입력한 조건을 충족하는 후보예요."
+        picks.append({"index": index, "reason": reason})
+        if len(picks) == PICKS:
+            break
+    return {"picks": picks}
 
 
 @router.post("/ai")
 def recommend(body: AiSeatsIn):
-    return clean(ask_ai(build_prompt(body)), len(body.candidates))
+    for candidate in body.candidates:
+        if len(candidate.seats) != len(body.passengers) or len(set(candidate.seats)) != len(candidate.seats):
+            raise HTTPException(422, "승객 수와 서로 다른 좌석 수가 일치해야 해요.")
+        if any(key not in SCORES or (value is not None and not 0 <= value <= 100)
+               for key, value in candidate.parts.items()):
+            raise HTTPException(422, "좌석 점수 항목이 올바르지 않아요.")
+    if any(key not in SCORES or not 0 <= value <= 1 for key, value in body.weights.items()):
+        raise HTTPException(422, "선호 가중치가 올바르지 않아요.")
+    if any(key not in KEYS for keys in body.passengers for key in keys):
+        raise HTTPException(422, "좌석 조건이 올바르지 않아요.")
+    return clean(ask_ai(build_prompt(body)), body)
