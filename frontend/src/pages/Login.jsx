@@ -21,7 +21,9 @@ function GoogleSignIn({ clientId, onSuccess, onError, onScriptLoadError }) {
     <div className="login-google" ref={container}>
       {width > 0 && (
         <GoogleOAuthProvider clientId={clientId} locale="ko" onScriptLoadError={onScriptLoadError}>
-          <GoogleLogin key={width} text="signin_with" width={width} onSuccess={onSuccess} onError={onError} />
+          {/* Google's medium button keeps the account name and email off the sign-in screen. */}
+          <GoogleLogin key={width} text="signin_with" size="medium" width={width}
+            auto_select={false} onSuccess={onSuccess} onError={onError} />
         </GoogleOAuthProvider>
       )}
     </div>
