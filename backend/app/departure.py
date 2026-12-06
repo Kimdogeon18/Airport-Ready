@@ -48,6 +48,9 @@ INCHEON_SCREENING_MINUTES = 5
 AFTER_SECURITY_TRANSIT_MINUTES = {"domestic": 15, "international": 20}
 GATE_READY_BEFORE_DEPARTURE = {"domestic": 20, "international": 40}
 LIVE_MAX_AGE = timedelta(minutes=10)
+# T2 SmartPass-only entrances; general passengers must use other checkpoints.
+# https://www.korea.kr/news/policyNewsView.do?newsId=148965594
+T2_SMART_PASS_ONLY = {"DG1_D", "DG2_C", "DG2_D"}
 
 
 class Coordinates(BaseModel):
@@ -98,6 +101,7 @@ def live_security(plan: DepartureRequest, now: datetime) -> dict:
         open_checkpoints = [
             checkpoint for checkpoint in status["checkpoints"]
             if checkpoint["wait_minutes"] is not None
+            and (plan.terminal != "T2" or plan.smart_pass or checkpoint["id"] not in T2_SMART_PASS_ONLY)
             and checkpoint["observed_timestamp"]
             and timedelta(0) <= now - datetime.fromisoformat(checkpoint["observed_timestamp"]) <= LIVE_MAX_AGE
         ]
@@ -176,22 +180,29 @@ def calculate_departure(plan: DepartureRequest) -> dict:
     airport_arrival = ceil((opening + cutoff) / 2) if opening is not None else cutoff + FALLBACK_ARRIVAL_BEFORE_CUTOFF
     calculated_at = datetime.now(KOREA_TIME)
     security = live_security(plan, calculated_at)
-    security_minutes = security.get("minutes", 0)
-    if security.get("source") == "incheon":
-        security_minutes += INCHEON_SCREENING_MINUTES
-    security_minutes = max(MINIMUM_SECURITY_MINUTES, security_minutes)
-    # Keep the check-in-based arrival target unless the itinerary needs more time to reach the gate.
-    time_needed_before_departure = (
-        check_in + baggage + pre_security_tasks + security_minutes + AFTER_SECURITY_TRANSIT_MINUTES[route_type]
-        + post_security_tasks + GATE_READY_BEFORE_DEPARTURE[route_type]
-    )
     counter_required = not plan.online_check_in or plan.checked_bag
-    counter_opening_shortfall = (
-        max(0, time_needed_before_departure - opening)
-        if opening is not None and counter_required else 0
-    )
-    airport_time_adjustment = max(0, time_needed_before_departure - airport_arrival - counter_opening_shortfall)
-    arrival_at = flight_at - timedelta(minutes=airport_arrival + airport_time_adjustment + plan.extra_minutes)
+
+    def arrival_schedule(screening_minutes):
+        after_counter = (
+            check_in + baggage + screening_minutes + AFTER_SECURITY_TRANSIT_MINUTES[route_type]
+            + post_security_tasks + GATE_READY_BEFORE_DEPARTURE[route_type]
+        )
+        # Exchange can be completed before the airline counter opens.
+        shortfall = max(0, after_counter - opening) if opening is not None and counter_required else 0
+        adjustment = max(0, pre_security_tasks + after_counter - airport_arrival - shortfall)
+        arrival = flight_at - timedelta(minutes=airport_arrival + adjustment + plan.extra_minutes)
+        return arrival, adjustment, shortfall
+
+    # Today's queue is a reference, not a forecast for a different arrival day.
+    security_minutes = MINIMUM_SECURITY_MINUTES
+    arrival_at, airport_time_adjustment, counter_opening_shortfall = arrival_schedule(security_minutes)
+    use_observation = security.get("status") == "ok" and arrival_at.date() == calculated_at.date()
+    if use_observation:
+        security_minutes = max(MINIMUM_SECURITY_MINUTES, security.get("minutes", 0) + (
+            INCHEON_SCREENING_MINUTES if security.get("source") == "incheon" else 0
+        ))
+        arrival_at, airport_time_adjustment, counter_opening_shortfall = arrival_schedule(security_minutes)
+    security = {**security, "used_for_calculation": use_observation}
     leave_at = arrival_at - timedelta(minutes=travel)
     return {
         "leave_at": leave_at,
@@ -220,6 +231,7 @@ def calculate_departure(plan: DepartureRequest) -> dict:
             "check_in": check_in,
             "baggage": baggage,
             "security_estimate": security_minutes,
+            "airport_total": airport_arrival + airport_time_adjustment + plan.extra_minutes,
             "after_security_transit": AFTER_SECURITY_TRANSIT_MINUTES[route_type],
             "gate_ready_before_departure": GATE_READY_BEFORE_DEPARTURE[route_type],
             "tasks": pre_security_tasks + post_security_tasks,

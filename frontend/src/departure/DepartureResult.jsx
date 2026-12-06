@@ -90,6 +90,9 @@ export default function DepartureResult({ result }) {
         {result.destination_terminal && `인천공항 ${result.destination_terminal} 기준 · `}
         {travelSource(result)} · 한국시간
       </p>
+      <p className="field-help">
+        항공사 마감과 선택한 공항 일정을 반영한 권장 시각이에요. 미래 교통·혼잡도를 예측한 최적 시각은 아니며, 출발 전에 다시 계산해 주세요.
+      </p>
       <dl className="departure-basis">
         <div>
           <dt>{counter.closes_at ? '항공사 체크인 안내' : '공항 도착 기준'}</dt>
@@ -107,7 +110,9 @@ export default function DepartureResult({ result }) {
           <dd>
             {hasObservation ? (
               <>{security.source === 'incheon' ? security.checkpoint : '신분확인부터 보안검색까지'} 약 {security.minutes}분 · {dateTime.format(new Date(security.observed_at))} 집계.{' '}
-                {sameDay ? '도착 시점에는 달라질 수 있어요.' : '도착일이 달라 현재 관측값을 참고로 사용했어요.'}</>
+                {security.used_for_calculation === false
+                  ? `현재 관측값은 참고용이며, 계산에는 기본 계획 시간 ${minutes.security_estimate}분을 적용했어요.`
+                  : sameDay ? '현재 대기를 반영했으며 도착 시점에는 달라질 수 있어요.' : '도착일이 달라 현재 관측값을 참고로 사용했어요.'}</>
             ) : securityFallback[security.reason || security.status] || securityFallback.unavailable}
           </dd>
         </div>
@@ -126,6 +131,9 @@ export default function DepartureResult({ result }) {
         ))}
       </ul>
       {plannedTasks.length > 0 && <p className="field-help">{plannedTasks.join(' · ')}</p>}
+      <p className="field-help">
+        항공편 출발 시각에서 공항 체류 {minutes.airport_total ?? minutes.airport_arrival + minutes.airport_time_adjustment + minutes.extra}분과 이동 {minutes.travel}분을 뺐어요. 공항 체류 시간은 기본 도착 기준과 선택 일정에 필요한 시간 중 더 긴 쪽을 적용해요.
+      </p>
       {minutes.counter_opening_shortfall > 0 && (
         <p className="field-help" role="status">
           카운터가 열리자마자 수속해도 탑승 준비 시간이 약 {minutes.counter_opening_shortfall}분 부족할 수 있어요. 공항에서 할 일을 줄이거나 항공사 안내를 확인하세요.
