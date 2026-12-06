@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import Panel from '../components/Panel.jsx'
 import { notificationChannels, notificationRequest } from './notificationApi.js'
+import { notificationHref } from '../notificationNavigation.js'
 
 const deliveryLabels = {
   pending: '전송 중',
@@ -58,6 +59,7 @@ export default function AlertInbox() {
                     : deliveryLabels[item.status] ?? deliveryLabels.unknown
                 }</p>
               </div>
+              {item.notification_id && <a className="button secondary" href={notificationHref(item.notification_id)}>관련 화면 보기</a>}
             </li>
           ))}
         </ul>

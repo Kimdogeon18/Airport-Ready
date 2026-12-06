@@ -29,7 +29,7 @@ from app.database import get_db
 from app.flights import flight_key
 from app.time_utils import KOREA_TIME, utc_for_database
 from app.models import NotificationDelivery, NotificationSetting, Trip, User
-from app.trips import ensure_trip_airports, find_saved_flight, lock_trip_changes
+from app.trips import ensure_trip_airports, find_saved_flight, lock_trip_changes, trip_snapshot
 
 from . import messages
 from .senders import SendError, channel_for, send_to_user
@@ -211,7 +211,8 @@ def create_for_flight(body: FlightNotificationIn, user: User = Depends(current_u
 def inbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [
         {"id": item["delivery_id"], "title": item["title"], "body": item["body"],
-         "status": item["status"], "channel": item["delivery_method"]}
+         "status": item["status"], "channel": item["delivery_method"],
+         "notification_id": item["notification_id"]}
         for item in _deliveries(db, user.user_id, 50)
     ]
 
@@ -233,6 +234,7 @@ def _deliveries(db: Session, user_id: int, limit: int):
     return [
         {
             "delivery_id": delivery.delivery_id,
+            "notification_id": setting.notification_id,
             "trip_id": trip.trip_id,
             "flight_number": trip.flight_number,
             "notification_type": setting.notification_type,
@@ -244,6 +246,22 @@ def _deliveries(db: Session, user_id: int, limit: int):
         }
         for delivery, setting, trip in db.execute(query)
     ]
+
+
+@router.get("/{nid}/context")
+def open_notification(nid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    setting = _my_setting(db, user, nid)
+    delivery = db.scalar(select(NotificationDelivery)
+                         .where(NotificationDelivery.notification_id == nid)
+                         .order_by(NotificationDelivery.delivery_id.desc()).limit(1))
+    content = delivery.message_content if delivery and delivery.message_content else messages.build(setting)
+    return {
+        "notification_id": nid,
+        "notification_type": setting.notification_type,
+        "page": messages.DESTINATIONS.get(setting.notification_type, "result"),
+        "title": content.get("title"), "body": content.get("body"),
+        "trip": trip_snapshot(setting.trip),
+    }
 
 
 @router.patch("/{nid}", response_model=NotificationOut)

@@ -23,8 +23,15 @@ def local(dt: datetime | None, trip: Trip) -> str:
     return dt.replace(tzinfo=timezone.utc).astimezone(tz).strftime("%m월 %d일 %H:%M")
 
 
-def trip_link(trip: Trip) -> str:
-    return settings.get("FRONTEND_URL", "http://localhost:5173").rstrip("/") + "/#inbox"
+def notification_link(setting: NotificationSetting) -> str:
+    base = settings.get("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+    # Resolve the owner and destination on the server; the URL contains no journey details.
+    if setting.notification_id is None:
+        return base + "/#inbox"
+    return base + f"/#notification?notification_id={setting.notification_id}"
+
+
+DESTINATIONS = {"checkin": "result", "departure": "departure", "seat_reminder": "seats", "flight_change": "result"}
 
 
 def checkin_open_at(trip: Trip) -> datetime | None:
@@ -60,4 +67,4 @@ def build(setting: NotificationSetting, extra: dict | None = None) -> dict:
         body = f"출발 {dep}. 체크인 때 추천 좌석이 남아 있는지 확인해 보세요."
     else:
         title, body = f"{fn} 알림", f"출발 {dep}"
-    return {"title": title, "body": body, "link": trip_link(trip)}
+    return {"title": title, "body": body, "link": notification_link(setting)}

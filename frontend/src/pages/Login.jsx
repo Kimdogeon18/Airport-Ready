@@ -2,10 +2,8 @@ import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import Icon from '../components/Icon.jsx'
+import { notificationReturnHash } from '../notificationNavigation.js'
 import './Login.css'
-
-const kakaoLoginUrl = '/api/auth/kakao/login?next=%2F%23login'
-const kakaoSwitchUrl = `${kakaoLoginUrl}&switch_account=true`
 
 function GoogleSignIn({ clientId, onSuccess, onError, onScriptLoadError }) {
   const container = useRef(null)
@@ -35,6 +33,9 @@ export default function Login() {
   const [config, setConfig] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(() => new URLSearchParams(window.location.search).get('login_error') || '')
+  const returnHash = notificationReturnHash(window.location.hash)
+  const kakaoLoginUrl = '/api/auth/kakao/login?next=' + encodeURIComponent('/' + (returnHash || '#login'))
+  const kakaoSwitchUrl = `${kakaoLoginUrl}&switch_account=true`
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -81,6 +82,7 @@ export default function Login() {
               <p className="login-name">{user.display_name || user.email || 'Airport Ready 사용자'}</p>
               <p className="login-note">{user.auth_provider === 'kakao' ? '카카오' : 'Google'} 계정으로 로그인했어요.</p>
             </div>
+            {returnHash && <a className="button" href={returnHash}>알림 관련 화면 보기</a>}
             <a className="button" href="#trips">내 항공편 보기</a>
             {user.auth_provider === 'kakao' && (
               <a className="button secondary" href={kakaoSwitchUrl}>다른 카카오 계정으로 로그인</a>
@@ -95,7 +97,10 @@ export default function Login() {
                 clientId={config.google_client_id}
                 onScriptLoadError={() => setError('Google 로그인 연결을 불러오지 못했어요. 새로고침한 뒤 다시 시도해 주세요.')}
                 onSuccess={({ credential }) => changeSession(
-                  () => loginWithGoogle(credential), 'Google 로그인에 실패했어요. 다시 시도하세요.',
+                  async () => {
+                    await loginWithGoogle(credential)
+                    if (returnHash) window.location.hash = returnHash
+                  }, 'Google 로그인에 실패했어요. 다시 시도하세요.',
                 )}
                 onError={() => setError('Google 로그인 창을 열지 못했어요.')}
               />

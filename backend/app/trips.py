@@ -112,7 +112,7 @@ def _to_utc(db: Session, day: date, hhmm: str | None, airport: str | None) -> da
     return utc_for_database(local)
 
 
-def _out(t: Trip) -> dict:
+def trip_snapshot(t: Trip) -> dict:
     layout = t.layout
     return {
         "trip_id": t.trip_id, "flight_number": t.flight_number, "flight_date": t.flight_date.isoformat(),
@@ -170,7 +170,7 @@ def save_trip(body: TripIn, user: User = Depends(current_user), db: Session = De
         elif trip.layout_id not in {c["layout_id"] for c in found["candidates"]}:
             trip.layout_id = None
     db.commit()
-    out = _out(trip)
+    out = trip_snapshot(trip)
     out["layout"] = found
     return out
 
@@ -180,7 +180,7 @@ def my_trips(user: User = Depends(current_user), db: Session = Depends(get_db)):
     trips = db.scalars(select(Trip).where(Trip.user_id == user.user_id)
                        .options(selectinload(Trip.notifications), selectinload(Trip.layout))
                        .order_by(Trip.departure_at.is_(None), Trip.departure_at, Trip.trip_id)).all()
-    return [_out(t) for t in trips]
+    return [trip_snapshot(t) for t in trips]
 
 
 def _my_trip(db: Session, user: User, trip_id: int) -> Trip:
@@ -211,7 +211,7 @@ def choose_layout(trip_id: int, body: LayoutChoice, user: User = Depends(current
         raise HTTPException(409, "이 항공편 기종의 좌석 배치 후보가 아니에요")
     trip.layout_id = body.layout_id
     db.commit()
-    return _out(trip)
+    return trip_snapshot(trip)
 
 
 @router.delete("/{trip_id}", status_code=204)

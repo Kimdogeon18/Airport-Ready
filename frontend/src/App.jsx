@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from './auth/useAuth.js'
 import Icon from './components/Icon.jsx'
 import Home from './pages/Home.jsx'
@@ -16,6 +16,9 @@ import AirportFacility from './pages/AirportFacility.jsx'
 import { airportSections } from './pages/airportSections.js'
 import Login from './pages/Login.jsx'
 import MyTrips from './pages/MyTrips.jsx'
+import NotificationOpen from './pages/NotificationOpen.jsx'
+import NotificationNotice from './components/NotificationNotice.jsx'
+import { notificationIdFromHash } from './notificationNavigation.js'
 import { emptyTrip, flightKey, readTrip, writeTrip } from './tripSession.js'
 import './App.css'
 
@@ -27,6 +30,7 @@ const pages = {
   alerts: { title: '여행 알림 설정', Screen: AlertSettings },
   inbox: { title: '받은 알림', Screen: AlertInbox },
   trips: { title: '내 항공편', Screen: MyTrips },
+  notification: { title: '알림 확인', Screen: NotificationOpen, tab: 'alerts' },
   airport: { title: '공항 안내', Screen: AirportGuide },
   ...Object.fromEntries(airportSections.map(({ id, title, description }) => [
     'airport/' + id,
@@ -43,6 +47,7 @@ function readPage() {
 export default function App() {
   const { user } = useAuth()
   const [page, setPage] = useState(readPage)
+  const [notificationId, setNotificationId] = useState(() => notificationIdFromHash(window.location.hash))
   const [trip, setTrip] = useState(readTrip)
   const [homeVersion, setHomeVersion] = useState(0)
   const { flightSearch, selectedFlightIndex, departurePlan } = trip
@@ -55,6 +60,7 @@ export default function App() {
     function navigate() {
       if (window.location.hash === '#main-content') return
       setPage(readPage())
+      setNotificationId(notificationIdFromHash(window.location.hash))
     }
 
     window.addEventListener('hashchange', navigate)
@@ -98,6 +104,12 @@ export default function App() {
     saveFlightSearch(search)
     window.location.hash = 'result'
   }
+
+  const openNotification = useCallback((restoredTrip, destination) => {
+    setTrip(restoredTrip)
+    writeTrip(restoredTrip)
+    window.location.hash = destination
+  }, [])
 
   function selectFlight(index) {
     setTrip((previous) => previous.selectedFlightIndex === index ? previous : {
@@ -146,6 +158,7 @@ export default function App() {
     departure: { onCalculated: saveDeparturePlan },
     alerts: { recommendedLeaveAt },
     trips: { onOpen: openSavedFlight },
+    notification: { notificationId, onOpen: openNotification },
   }
 
   return (
@@ -180,8 +193,11 @@ export default function App() {
               step={step >= 0 ? step : undefined}
               description={current.description}
             >
+              {trip.notificationContext?.page === page && (
+                <NotificationNotice context={trip.notificationContext} flight={selectedFlight} />
+              )}
               <Screen
-                key={page === 'seats' || page === 'departure' ? selectedFlightKey : undefined}
+                key={page === 'notification' ? notificationId : page === 'seats' || page === 'departure' ? selectedFlightKey : undefined}
                 flight={selectedFlight}
                 search={flightSearch}
                 facility={current.facility}
