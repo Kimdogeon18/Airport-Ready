@@ -17,9 +17,16 @@ const aircraftAliases = {
   '321': 'A321-200', A321: 'A321-200',
   '223': 'A220-300', BCS3: 'A220-300',
   '7M8': 'B737-8', B38M: 'B737-8',
-  '738': 'B737-800', B738: 'B737-800',
+  '738': 'B737-800', '73H': 'B737-800', B738: 'B737-800',
   '739': ['B737-900', 'B737-900ER'], B739: ['B737-900', 'B737-900ER'],
+  '73J': ['B737-900', 'B737-900ER'],
+  '777': ['B777-200ER', 'B777-300', 'B777-300ER'], B777: ['B777-200ER', 'B777-300', 'B777-300ER'],
+  '787': ['B787-8', 'B787-9', 'B787-10'], B787: ['B787-8', 'B787-9', 'B787-10'],
+  '330': ['A330-200', 'A330-300', 'A330-900'], A330: ['A330-200', 'A330-300', 'A330-900'],
+  A321NEO: 'A321neo', 'A321-NEO': 'A321neo',
 }
+
+const genericAircraft = new Set(['777', 'B777', '787', 'B787', '330', 'A330'])
 
 export async function loadSeatLayouts() {
   const catalog = await api('/api/seat-layouts')
@@ -61,19 +68,44 @@ export function layoutsForFlight(layouts, flight) {
   const aircraft = String(flight.aircraft_type ?? '').trim().toUpperCase()
   const verified = flight.verified_seat_layout
   const carrierLayouts = layouts.filter(({ layout }) => layout.airline_code === airlineCode)
+  if (!carrierLayouts.length) return { airlineCode, basis: 'manual', reason: 'unsupported_carrier', choices: [] }
   const registered = flight.aircraft_registration && findSeatLayout(carrierLayouts, verified)
   if (registered) return { airlineCode, basis: 'registration', layout: registered }
   const saved = findSeatLayout(carrierLayouts, flight.seat_layout)
   if (saved) return { airlineCode, basis: 'saved', layout: saved }
-  if (!aircraft) return { airlineCode, basis: 'manual', choices: carrierLayouts }
+  if (!aircraft) return { airlineCode, basis: 'manual', reason: 'missing_aircraft', choices: carrierLayouts }
   // Incheon's 773 feed can disagree with the 777-300ER shown in Korean Air bookings.
   const alias = airlineCode === 'KE' && ['773', 'B773'].includes(aircraft)
     ? ['B777-300', 'B777-300ER']
+    : airlineCode === 'KE' && ['321', 'A321'].includes(aircraft)
+      ? ['A321-200', 'A321neo']
     : aircraftAliases[aircraft]
   const types = [alias || aircraft].flat().map((type) => type.toUpperCase())
   const choices = carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
-  if (choices.length === 1 && !(airlineCode === 'YP' && types.includes('B787-9'))) {
+  if (airlineCode === 'YP' && types.includes('B787-9')) {
+    return { airlineCode, basis: 'manual', reason: 'incomplete_catalog', choices: [] }
+  }
+  if (!choices.length) return { airlineCode, basis: 'manual', reason: 'unsupported_aircraft', choices: [] }
+  const ambiguous = genericAircraft.has(aircraft)
+    || airlineCode === 'KE' && ['321', 'A321', '773', 'B773'].includes(aircraft)
+  if (choices.length === 1 && !ambiguous) {
     return { airlineCode, basis: 'aircraft', layout: choices[0] }
   }
-  return { airlineCode, basis: choices.length > 1 ? 'candidate' : 'manual', choices: choices.length ? choices : carrierLayouts }
+  return { airlineCode, basis: 'candidate', reason: ambiguous ? 'generic_aircraft'
+    : flight.aircraft_registration ? 'registration_unmapped' : 'registration_missing', choices }
+}
+
+export function seatLayoutNotice(match, flight) {
+  if (match.basis === 'registration') return `기체 등록번호로 좌석 배치를 확인했어요. ${match.layout.title}`
+  if (match.basis === 'saved') return `저장한 좌석 배치를 불러왔어요. ${match.layout.title}`
+  if (match.basis === 'aircraft') return `기종 기준 좌석 배치를 연결했어요. ${match.layout.title}`
+  const messages = {
+    unsupported_carrier: '이 항공사의 좌석 배치 자료는 아직 지원하지 않아요.',
+    unsupported_aircraft: '조회된 기종에 맞는 좌석 배치 자료가 없어요. 항공사 예약 상세에서 좌석을 확인해 주세요.',
+    incomplete_catalog: '이 항공사의 해당 기종은 좌석 배치가 여러 종류여서 현재 자료로는 배치를 확정할 수 없어요. 항공사 예약 상세에서 확인해 주세요.',
+    generic_aircraft: '기종 계열만 제공되어 세부 형식을 확인하지 못했어요. 항공사 예약 내역과 일치하는 후보를 선택해 주세요.',
+    registration_unmapped: `기체 등록번호 ${flight.aircraft_registration}을 확인했지만 연결된 좌석 배치 자료가 없어요. 항공사 예약 내역과 일치하는 후보를 선택해 주세요.`,
+    registration_missing: '기종은 확인했지만 기체 등록번호가 아직 제공되지 않아 좌석 배치를 확정하지 못했어요. 운항 정보를 다시 확인하거나 항공사 예약 내역과 일치하는 후보를 선택해 주세요.',
+  }
+  return messages[match.reason] || ''
 }

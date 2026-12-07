@@ -34,9 +34,19 @@ _SUBTYPES: dict[str, tuple[str, ...]] = {
     "321": ("A321-200",), "A321": ("A321-200",),
     "223": ("A220-300",), "BCS3": ("A220-300",),
     "7M8": ("B737-8",), "B38M": ("B737-8",),
-    "738": ("B737-800",), "B738": ("B737-800",),
+    "738": ("B737-800",), "73H": ("B737-800",), "B738": ("B737-800",),
     "739": ("B737-900", "B737-900ER"), "B739": ("B737-900", "B737-900ER"),  # 코드로는 900·900ER 구분 불가
+    "73J": ("B737-900", "B737-900ER"),
+    "777": ("B777-200ER", "B777-300", "B777-300ER"),
+    "B777": ("B777-200ER", "B777-300", "B777-300ER"),
+    "787": ("B787-8", "B787-9", "B787-10"),
+    "B787": ("B787-8", "B787-9", "B787-10"),
+    "330": ("A330-200", "A330-300", "A330-900"),
+    "A330": ("A330-200", "A330-300", "A330-900"),
+    "A321NEO": ("A321neo",), "A321-NEO": ("A321neo",),
 }
+
+GENERIC_AIRCRAFT = {"777", "B777", "787", "B787", "330", "A330"}
 
 
 def aircraft_types(raw: str | None, airline_code: str | None = None) -> tuple[str, ...]:
@@ -47,6 +57,9 @@ def aircraft_types(raw: str | None, airline_code: str | None = None) -> tuple[st
     # Incheon can report 773 for KE departures listed as 777-300ER by the airline.
     if airline_code == "KE" and code in {"773", "B773"}:
         return ("B777-300", "B777-300ER")
+    # KAC can report A321 for Korean Air's A321neo. A verified tail takes priority.
+    if airline_code == "KE" and code in {"321", "A321"}:
+        return ("A321-200", "A321neo")
     if code in _SUBTYPES:
         return _SUBTYPES[code]
     return (raw.strip(),)
@@ -79,7 +92,9 @@ def candidate_layouts(db: Session, airline_code: str | None, aircraft_type: str 
                          .order_by(SeatLayout.aircraft_type, SeatLayout.layout_id)).all()
     if not layouts:
         return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "no_layout"}
-    if len(layouts) == 1:
+    ambiguous = ((aircraft_type or "").strip().upper() in GENERIC_AIRCRAFT
+                 or airline == "KE" and (aircraft_type or "").strip().upper() in {"321", "A321", "773", "B773"})
+    if len(layouts) == 1 and not ambiguous:
         return {"confirmed": True, "layout_id": layouts[0].layout_id, "candidates": [_brief(layouts[0])],
                 "reason": "only_layout"}
     return {"confirmed": False, "layout_id": None, "candidates": [_brief(l) for l in layouts],

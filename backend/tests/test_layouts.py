@@ -22,8 +22,19 @@ def _layouts(db):
 
 def test_subtype_codes():
     assert aircraft_types("77W") == ("B777-300ER",) and aircraft_types("b789") == ("B787-9",)
+    assert aircraft_types("73H") == ("B737-800",)
     assert aircraft_types("739") == ("B737-900", "B737-900ER")
     assert aircraft_types("B787-10") == ("B787-10",) and aircraft_types(None) == ()
+
+
+def test_generic_model_does_not_confirm_a_single_incomplete_catalog(client):
+    with client.db() as db:
+        _layouts(db)
+        result = candidate_layouts(db, "KE", "787")
+        assert not result["confirmed"]
+        assert result["reason"] == "multiple_layouts"
+        assert {r["aircraft_type"] for r in result["candidates"]} == {"B787-9"}
+        assert candidate_layouts(db, "KE", "789")["confirmed"]
 
 
 def test_korean_air_773_keeps_both_777_variants_until_verified(client):
@@ -39,6 +50,21 @@ def test_korean_air_773_keeps_both_777_variants_until_verified(client):
         assert not matches["confirmed"]
         assert {item["layout_id"] for item in matches["candidates"]} == {layout.layout_id, ids["277"], ids["291"], ids["328"]}
         assert candidate_layouts(db, "KE", "773", "HL8008")["layout_id"] == ids["328"]
+
+
+def test_korean_air_a321_keeps_neo_candidates_until_registration_is_verified(client):
+    with client.db() as db:
+        neo = SeatLayout(airline_code="KE", aircraft_type="A321neo", layout_version="neo-182")
+        old = SeatLayout(airline_code="KE", aircraft_type="A321-200", layout_version="200-174")
+        db.add_all([neo, old])
+        db.flush()
+        db.add(AircraftRegistration(registration="HL8589", airline_code="KE", layout_id=neo.layout_id,
+                                   source="verified source", verified_on=date(2026, 12, 7)))
+        db.commit()
+        unresolved = candidate_layouts(db, "KE", "A321")
+        assert not unresolved["confirmed"]
+        assert {item["aircraft_type"] for item in unresolved["candidates"]} == {"A321-200", "A321neo"}
+        assert candidate_layouts(db, "KE", "A321", "HL8589")["layout_id"] == neo.layout_id
 
 
 def test_candidates_registration_single_and_multiple(client):

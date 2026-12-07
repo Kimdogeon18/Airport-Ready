@@ -3,7 +3,7 @@ import Panel from '../components/Panel.jsx'
 import { fetchFlights, flightNumberKey } from '../flightApi.js'
 import PublishedSeatMap from '../seats/PublishedSeatMap.jsx'
 import SeatRecommendation from '../seats/SeatRecommendation.jsx'
-import { layoutsForFlight, loadSeatLayout, loadSeatLayouts } from '../seats/seatLayouts.js'
+import { layoutsForFlight, loadSeatLayout, loadSeatLayouts, seatLayoutNotice } from '../seats/seatLayouts.js'
 import { hasSeatTrait } from '../../../viewer/seatTraits.js'
 import './SeatGuide.css'
 
@@ -67,6 +67,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   }, [hasFlight])
 
   useEffect(() => {
+    if (!layouts) return
     const remaining = departureAt - Date.now()
     if (!Number.isFinite(remaining) || remaining <= 0) return
     const delay = Math.max(0, remaining - aircraftCheckWindow)
@@ -79,7 +80,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [departureAt])
+  }, [departureAt, layouts])
 
   async function refreshFlight(signal) {
     if (refreshPending.current) return
@@ -102,9 +103,8 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         return
       }
       onFlightUpdate(flight, latest)
-      setRefreshMessage(latest.aircraft_type || latest.aircraft_registration
-        ? '최신 운항 정보를 확인했어요.'
-        : aircraftLookupMessages[latest.aircraft_lookup_status] || '운항 정보를 확인했지만 기종·기체번호는 확인되지 않았어요.')
+      setRefreshMessage(seatLayoutNotice(layoutsForFlight(layouts, latest), latest)
+        || aircraftLookupMessages[latest.aircraft_lookup_status] || '운항 정보를 확인했지만 기종·기체번호는 확인되지 않았어요.')
     } catch {
       if (!signal?.aborted) setRefreshMessage('운항 정보를 다시 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
     } finally {
@@ -166,12 +166,14 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
               <option value="">좌석 배치 선택</option>
               {choices.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
-            <span className="field-help">실제 배치는 미확정이에요. 항공사 예약 내역과 일치하는 기종과 좌석 수를 선택하세요.</span>
+            <span className="field-help">{seatLayoutNotice(flightLayouts, flight)
+              || aircraftLookupMessages[flight.aircraft_lookup_status]
+              || '기종과 기체 등록번호가 제공되지 않아 배치를 확인하지 못했어요. 항공사 예약 내역과 일치하는 배치를 선택하세요.'}</span>
           </label>
         ) : (
-          <p className="field-help">{flight.aircraft_type || flight.aircraft_registration
-            ? '조회된 기체에 사용할 수 있는 좌석표가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'
-            : aircraftLookupMessages[flight.aircraft_lookup_status] || '운항 정보에 기종과 기체 등록번호가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'}</p>
+          <p className="field-help">{seatLayoutNotice(flightLayouts, flight)
+            || aircraftLookupMessages[flight.aircraft_lookup_status]
+            || '운항 정보에 기종과 기체 등록번호가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'}</p>
         )}
         <div className="actions">
           {layout && (
