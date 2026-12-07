@@ -176,6 +176,9 @@ def parse_layout(item, fix=None, airline_code="KE", image_base="https://www.kore
                 # 비상구는 동체 양옆에 있으므로 비상구 열 좌석은 창가 쪽 묶음만 해당한다
                 nonempty = [g for g in groups if g]
                 exit_seat = row in exit_rows and (letter in nonempty[0] or letter in nonempty[-1])
+                if "exit_seats" in fix:
+                    # Some staggered cabins number exit seats differently on each side.
+                    exit_seat = f"{row}{letter}" in fix["exit_seats"]
                 traits = {
                     "cabin_class": cls,
                     **seat_position(letter, groups),
@@ -274,7 +277,7 @@ def build(name):
         }
     out = {"airline_code": airline_code, "airline_name": raw.get("airline_name", "대한항공"),
            "source": raw["source"], "collected_at": raw["collected_at"], "layouts": layouts}
-    (folder / f"{name}_seats.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    (folder / f"{name}_seats.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     ok = [l for l in layouts if l["validation"]["status"] == "ok"]
     print(f"[{out['airline_name']}] 배치 {len(layouts)}개 변환, 좌석 수 일치 {len(ok)}개, 검토 필요 {len(layouts) - len(ok)}개\n")
     for l in layouts:

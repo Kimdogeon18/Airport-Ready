@@ -82,7 +82,10 @@ export function layoutsForFlight(layouts, flight) {
     : aircraftAliases[aircraft]
   const types = [alias || aircraft].flat().map((type) => type.toUpperCase())
   const choices = carrierLayouts.filter(({ layout }) => types.includes(layout.aircraft_type.toUpperCase()))
-  if (airlineCode === 'YP' && types.includes('B787-9')) {
+  const airPremiaComplete = ['9-309', '9-320', '9-326', '9-344'].every((version) =>
+    choices.some(({ layout }) => layout.layout_version === version),
+  )
+  if (airlineCode === 'YP' && types.includes('B787-9') && !airPremiaComplete) {
     return { airlineCode, basis: 'manual', reason: 'incomplete_catalog', choices: [] }
   }
   if (!choices.length) return { airlineCode, basis: 'manual', reason: 'unsupported_aircraft', choices: [] }

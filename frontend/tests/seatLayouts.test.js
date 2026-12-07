@@ -44,12 +44,20 @@ test('unsupported aircraft never exposes unrelated carrier layouts', () => {
   assert.deepEqual(result.choices, [])
 })
 
-test('unknown Air Premia variants cannot silently use the 309-seat map', () => {
+test('incomplete Air Premia catalog cannot silently use the 309-seat map', () => {
+  const partial = layouts.filter(({ layout }) => layout.airline_code !== 'YP' || layout.layout_version === '9-309')
   for (const code of ['789', 'B789', '787']) {
-    const result = layoutsForFlight(layouts, flight(code, { flight_number: 'YP101', aircraft_registration: 'HL8516' }))
+    const result = layoutsForFlight(partial, flight(code, { flight_number: 'YP101', aircraft_registration: 'HL9999' }))
     assert.equal(result.reason, 'incomplete_catalog')
     assert.deepEqual(result.choices, [])
   }
+})
+
+test('complete Air Premia catalog offers four variants until a tail is verified', () => {
+  const result = layoutsForFlight(layouts, flight('789', { flight_number: 'YP101', aircraft_registration: 'HL9999' }))
+  assert.equal(result.basis, 'candidate')
+  assert.equal(result.choices.length, 4)
+  assert.equal(result.reason, 'registration_unmapped')
 })
 
 test('unresolved registration notice does not claim successful layout confirmation', () => {

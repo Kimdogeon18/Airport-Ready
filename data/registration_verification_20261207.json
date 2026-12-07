@@ -1,0 +1,734 @@
+{
+  "scope": "Previously unlinked aircraft observed at six supported airports, 2026-12-07..13",
+  "method": "Current operator cabin counts compared with verified airline seat layouts; historical cabin counts are not used.",
+  "checked": 58,
+  "aircraft": [
+    {
+      "registration": "HL7637",
+      "airline_code": "KE",
+      "aircraft_type": "B747-8I",
+      "layout_version": "8i-368",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "F": 6,
+        "C": 48,
+        "Y": 314
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-747-8-hl7637-korean-air/385qk5",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b747/8i-368/seat-map"
+    },
+    {
+      "registration": "HL7638",
+      "airline_code": "KE",
+      "aircraft_type": "B747-8I",
+      "layout_version": "8i-368",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "F": 6,
+        "C": 48,
+        "Y": 314
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-747-8-hl7638-korean-air/epwqj4",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b747/8i-368/seat-map"
+    },
+    {
+      "registration": "HL7642",
+      "airline_code": "KE",
+      "aircraft_type": "B747-8I",
+      "layout_version": "8i-368",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "F": 6,
+        "C": 48,
+        "Y": 314
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-747-8-hl7642-korean-air/ejjjlp",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b747/8i-368/seat-map"
+    },
+    {
+      "registration": "HL7644",
+      "airline_code": "KE",
+      "aircraft_type": "B747-8I",
+      "layout_version": "8i-368",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "F": 6,
+        "C": 48,
+        "Y": 314
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-747-8-hl7644-korean-air/e0nnzw",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b747/8i-368/seat-map"
+    },
+    {
+      "registration": "HL7206",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl7206-korean-air/ell1g5",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL7207",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl7207-korean-air/34w5v0",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL7208",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl7208-korean-air/egz0kl",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL7209",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl7209-korean-air/3wvmxq",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8081",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8081-korean-air/egz2vv",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8082",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8082-korean-air/3wvk60",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8083",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8083-korean-air/34w169",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8084",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8084-korean-air/385o82",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8345",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8345-korean-air/epwkdo",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8390",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8390-korean-air/ro14lz",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8391",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8391-korean-air/3v6yd4",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8392",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8392-korean-air/rqj5km",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8393",
+      "airline_code": "KE",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-278",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 24,
+        "Y": 254
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8393-korean-air/rmd6xg",
+      "layout_source": "https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet/b787/9-278/seat-map"
+    },
+    {
+      "registration": "HL8500",
+      "airline_code": "TW",
+      "aircraft_type": "A330-300",
+      "layout_version": "300-347",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 12,
+        "Y": 335
+      },
+      "source": "https://www.planespotters.net/airframe/airbus-a330-300-hl8500-trinity-airways/e010wm",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8501",
+      "airline_code": "TW",
+      "aircraft_type": "A330-300",
+      "layout_version": "300-347",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 12,
+        "Y": 335
+      },
+      "source": "https://www.planespotters.net/airframe/airbus-a330-300-hl8501-trinity-airways/r75nk7",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8502",
+      "airline_code": "TW",
+      "aircraft_type": "A330-300",
+      "layout_version": "300-347",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 12,
+        "Y": 335
+      },
+      "source": "https://www.planespotters.net/airframe/airbus-a330-300-hl8502-trinity-airways/3xw59l",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8560",
+      "airline_code": "TW",
+      "aircraft_type": "A330-300",
+      "layout_version": "300-347",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 12,
+        "Y": 335
+      },
+      "source": "https://www.planespotters.net/airframe/airbus-a330-300-hl8560-trinity-airways/38qpv5",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8561",
+      "airline_code": "TW",
+      "aircraft_type": "A330-300",
+      "layout_version": "300-347",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "C": 12,
+        "Y": 335
+      },
+      "source": "https://www.planespotters.net/airframe/airbus-a330-300-hl8561-trinity-airways/e9jdqq",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8030",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8030-trinity-airways/38q6w2",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8056",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8056-trinity-airways/e24716",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8067",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8067-trinity-airways/3v4ynk",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8070",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8070-trinity-airways/ej4v8p",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8086",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8086-trinity-airways/e014z1",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8095",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8095-trinity-airways/ey69q1",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8220",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8220-trinity-airways/ep6mko",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8235",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8235-trinity-airways/elw685",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8324",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8324-trinity-airways/3v86qd",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8326",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8326-trinity-airways/ejnjvj",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8327",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8327-trinity-airways/3xwk4z",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8329",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8329-trinity-airways/rox9gv",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8354",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8354-trinity-airways/ropp8z",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8378",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8378-trinity-airways/3xw8z8",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8379",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8379-trinity-airways/edk8gm",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8547",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8547-trinity-airways/r6p2vk",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8564",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8564-trinity-airways/enxkzj",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8565",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8565-trinity-airways/ey6452",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8737",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8737-trinity-airways/rm9jzo",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8738",
+      "airline_code": "TW",
+      "aircraft_type": "B737-800",
+      "layout_version": "800-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-800-hl8738-trinity-airways/r75lm9",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8514",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8514-trinity-airways/enlvk2",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8579",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8579-trinity-airways/3xp1nv",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8580",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8580-trinity-airways/e0gdz6",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8581",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8581-trinity-airways/elgpkz",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8751",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8751-trinity-airways/ejmd8p",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8752",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8752-trinity-airways/e9k72q",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8753",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8753-trinity-airways/e2kp8g",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8754",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8754-trinity-airways/3wjk6n",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8755",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8755-trinity-airways/ed951m",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8769",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8769-trinity-airways/e0vdx6",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8770",
+      "airline_code": "TW",
+      "aircraft_type": "B737-8",
+      "layout_version": "8-189",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "Y": 189
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-737-max-8-hl8770-trinity-airways/3vd0xv",
+      "layout_source": "https://www.trinityairways.com/app/serviceInfo/contents/1322"
+    },
+    {
+      "registration": "HL8516",
+      "airline_code": "YP",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-320",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "V": 56,
+        "Y": 264
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8516-air-premia/rqj7o6",
+      "layout_source": "https://www.airpremia.com/a/ko/inflight/about-plane"
+    },
+    {
+      "registration": "HL8517",
+      "airline_code": "YP",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-320",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "V": 56,
+        "Y": 264
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8517-air-premia/rmd12o",
+      "layout_source": "https://www.airpremia.com/a/ko/inflight/about-plane"
+    },
+    {
+      "registration": "HL8701",
+      "airline_code": "YP",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-344",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "V": 35,
+        "Y": 309
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8701-air-premia/rqp5gj",
+      "layout_source": "https://www.airpremia.com/a/ko/inflight/about-plane"
+    },
+    {
+      "registration": "HL8703",
+      "airline_code": "YP",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-344",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "V": 35,
+        "Y": 309
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8703-air-premia/e22x18",
+      "layout_source": "https://www.airpremia.com/a/ko/inflight/about-plane"
+    },
+    {
+      "registration": "HL8704",
+      "airline_code": "YP",
+      "aircraft_type": "B787-9",
+      "layout_version": "9-344",
+      "verified_on": "2026-12-07",
+      "cabin_counts": {
+        "V": 35,
+        "Y": 309
+      },
+      "source": "https://www.planespotters.net/airframe/boeing-787-9-hl8704-air-premia/e22xd8",
+      "layout_source": "https://www.airpremia.com/a/ko/inflight/about-plane"
+    }
+  ]
+}

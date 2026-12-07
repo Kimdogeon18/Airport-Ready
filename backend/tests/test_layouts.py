@@ -99,6 +99,16 @@ def test_air_premia_incomplete_catalog_requires_matching_registration(client):
         assert known["confirmed"] and known["layout_id"] == layout.layout_id
 
 
+def test_complete_air_premia_catalog_offers_all_verified_variants(client):
+    with client.db() as db:
+        for version in ('9-309', '9-320', '9-326', '9-344'):
+            db.add(SeatLayout(airline_code='YP', aircraft_type='B787-9', layout_version=version))
+        db.commit()
+        result = candidate_layouts(db, 'YP', '789', 'HL9999')
+        assert not result['confirmed']
+        assert {x['layout_version'] for x in result['candidates']} == {'9-309', '9-320', '9-326', '9-344'}
+
+
 def test_trip_layout_flow(client):
     with client.db() as db:
         ids = _layouts(db)

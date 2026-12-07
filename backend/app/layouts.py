@@ -47,6 +47,7 @@ _SUBTYPES: dict[str, tuple[str, ...]] = {
 }
 
 GENERIC_AIRCRAFT = {"777", "B777", "787", "B787", "330", "A330"}
+AIR_PREMIA_VARIANTS = {"9-309", "9-320", "9-326", "9-344"}
 
 
 def aircraft_types(raw: str | None, airline_code: str | None = None) -> tuple[str, ...]:
@@ -84,12 +85,13 @@ def candidate_layouts(db: Session, airline_code: str | None, aircraft_type: str 
     types = aircraft_types(aircraft_type, airline)
     if not types:
         return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "unknown_aircraft"}
-    # Air Premia publishes four 787-9 variants; our catalog only covers the 309-seat version.
-    if airline == "YP" and "B787-9" in types:
-        return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "no_layout"}
     layouts = db.scalars(select(SeatLayout).where(SeatLayout.airline_code == airline,
                                                   SeatLayout.aircraft_type.in_(types))
                          .order_by(SeatLayout.aircraft_type, SeatLayout.layout_id)).all()
+    # A partial catalog must not turn an unknown 787-9 into the only loaded variant.
+    if (airline == "YP" and "B787-9" in types
+            and not AIR_PREMIA_VARIANTS.issubset({item.layout_version for item in layouts})):
+        return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "no_layout"}
     if not layouts:
         return {"confirmed": False, "layout_id": None, "candidates": [], "reason": "no_layout"}
     ambiguous = ((aircraft_type or "").strip().upper() in GENERIC_AIRCRAFT

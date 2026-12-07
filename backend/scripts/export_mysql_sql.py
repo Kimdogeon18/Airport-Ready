@@ -105,7 +105,7 @@ def main():
 
     out.append(f"\n-- 확인용: 좌석 배치 {len(layout_ids)}개, 좌석 {seat_total}개")
     out.append("SELECT (SELECT COUNT(*) FROM seat_layouts) AS layouts, (SELECT COUNT(*) FROM seats) AS seats;")
-    OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
+    OUT.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     SCHEMA_OUT.write_text(schema + "\n", encoding="utf-8")
     print(f"{OUT.name}: {OUT.stat().st_size / 1024 / 1024:.1f} MB, 좌석 배치 {len(layout_ids)}개, 좌석 {seat_total}개")
 

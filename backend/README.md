@@ -5,10 +5,10 @@
 
 ## 가장 빠른 방법: SQL 파일 하나로 MySQL 에 넣기
 
-`airport_ready_mysql.sql`에는 최신 Alembic 스키마, 공항 6개, 좌석 배치 37개와 좌석 10,096개가 들어 있다.
+`airport_ready_mysql.sql`에는 최신 Alembic 스키마, 공항 6개, 좌석 배치 40개와 좌석 11,086개가 들어 있다.
 `airport_ready` 데이터베이스를 새로 만든다(이미 있으면 **지우고** 다시 만든다).
 
-- MySQL Workbench: File > Open SQL Script 로 열고 번개(⚡) 버튼으로 실행 → 마지막 줄에 `layouts 37, seats 10096` 이 나오면 성공
+- MySQL Workbench: File > Open SQL Script 로 열고 번개(⚡) 버튼으로 실행 → 마지막 줄에 `layouts 40, seats 11086` 이 나오면 성공
 - 명령창: `mysql -u root -p < airport_ready_mysql.sql`
 
 그다음 백엔드가 쓸 계정을 만든다(비밀번호는 바꿔서):
@@ -31,7 +31,7 @@ cd backend
 pip install -r requirements.txt
 copy .env.example .env        # DATABASE_URL 을 자기 환경에 맞게 수정
 alembic upgrade head          # 테이블 생성
-python scripts/seed.py        # 공항 6개 + 좌석 배치 37개(좌석 10,096개) 넣기
+python scripts/seed.py        # 초기 설치: 공항 6개 + 좌석 배치 40개(좌석 11,086개) 넣기
 ```
 
 MySQL 이 없으면 `.env` 에서 `DATABASE_URL=sqlite:///./airport_ready_dev.db` 로 바꾸면 파일 하나로 바로 동작한다.
@@ -126,7 +126,7 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 
 - `GET /api/trips`, `POST /api/trips`, `DELETE /api/trips/{id}`는 로그인한 계정의 항공편을 조회·저장·삭제한다.
 - `GET /api/trips/{id}/layouts`는 좌석 배치 후보와 공통 좌석을 조회한다. `PUT /api/trips/{id}/layout`으로 후보 중 하나를 저장할 수 있다.
-- `GET /api/seat-layouts`와 `GET /api/seat-layouts/{id}`에서는 좌석 배치 목록과 좌석도를 조회한다. 확인한 기체 등록번호를 반영하려면 `data/aircraft_registrations.csv`에 출처와 확인 날짜를 기록한 뒤 `python scripts/seed.py`를 실행한다.
+- `GET /api/seat-layouts`와 `GET /api/seat-layouts/{id}`에서는 좌석 배치 목록과 좌석도를 조회한다. 확인한 기체 등록번호를 반영하려면 `data/aircraft_registrations.csv`에 출처와 확인 날짜를 기록한 뒤 `python scripts/sync_aircraft_registrations.py --apply`를 실행한다. 새 배치가 있으면 먼저 아래 좌석 자료 추가 절차를 진행한다.
 
 백엔드 테스트는 `python -m pytest tests -q`로 실행한다.
 
@@ -164,5 +164,23 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 | 항공사 | 코드 | 배치 |
 |---|---|---|
 | 대한항공 | KE | 28개 (전 기종) |
-| 에어프레미아 | YP | B787-9 (309석) |
+| 에어프레미아 | YP | B787-9 4종 (309·320·326·344석) |
 | 트리니티항공 | TW | 8개 (전 기종: A330-900, B777-300ER 2종, A330-200 2종, A330-300, B737-800, B737-8) |
+
+### 기존 DB에 좌석 자료 추가
+
+운영 DB에는 `seed.py` 대신 아래 순서로 누락 자료만 추가한다. 두 명령은 기본 실행 시 읽기 전용으로 비교하며,
+`--apply`를 붙이면 파일 기반 SQLite DB를 먼저 백업한다. 기존 좌석 ID와 여행·알림 정보는 유지한다.
+
+```bash
+cd backend
+python scripts/sync_seat_catalog.py
+python scripts/sync_seat_catalog.py --apply
+python scripts/sync_aircraft_registrations.py
+python scripts/sync_aircraft_registrations.py --apply
+```
+
+기존 배치의 좌석 목록이나 등록번호 연결이 자료와 충돌하면 중단하므로, 출처를 확인한 뒤 별도로 검토한다.
+2026-12-07 기준 배치 40종, 좌석 11,086개, 시설 위치 항목 844개, 등록번호 연결 194건이다.
+이번에 보완한 기체 58대의 등급별 좌석 수와 확인 출처는 `data/registration_verification_20261207.json`에 기록했다.
+앞으로 기체 개조나 배치 변경이 확인되면 해당 연결 자료를 다시 검증해야 한다.
