@@ -29,6 +29,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [refreshMessage, setRefreshMessage] = useState('')
   const [showSeatMap, setShowSeatMap] = useState(false)
   const [pickedId, setPickedId] = useState('')
+  const [previewFlight, setPreviewFlight] = useState(null)
   const refreshPending = useRef(false)
   const departureAt = flight?.scheduled_departure && search?.departure_date
     ? Date.parse(`${search.departure_date}T${flight.scheduled_departure}:00+09:00`)
@@ -42,7 +43,10 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   )
 
   const [detail, setDetail] = useState(null)
-  const selected = flightLayouts?.layout || flightLayouts?.choices?.find((item) => item.id === pickedId)
+  const flightIdentity = flight && [search?.departure_date, flight.flight_number,
+    flight.departure_airport, flight.arrival_airport, flight.scheduled_departure].join(':')
+  const previewChoice = previewFlight === flightIdentity ? flightLayouts?.choices?.[0] : null
+  const selected = flightLayouts?.layout || flightLayouts?.choices?.find((item) => item.id === pickedId) || previewChoice
   const selectedId = selected?.id
   useEffect(() => {
     if (!selectedId) return
@@ -175,7 +179,17 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
             || aircraftLookupMessages[flight.aircraft_lookup_status]
             || '운항 정보에 기종과 기체 등록번호가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'}</p>
         )}
+        {layout && choices.length > 0 && (
+          <p className="field-help" role="status"><strong>배치 미확정 · {selected.title} 미리보기</strong><br />
+            이 항공편의 실제 좌석 배치로 확정된 정보가 아니에요. 배치 선택을 바꿔 비교할 수 있고, 기체번호가 제공되면 해당 배치로 자동 연결해요.
+          </p>
+        )}
         <div className="actions">
+          {!layout && basis === 'candidate' && choices.length > 0 && (
+            <button className="button" type="button" onClick={() => setPreviewFlight(flightIdentity)}>
+              확정 전 좌석 추천 미리보기
+            </button>
+          )}
           {layout && (
             <button className="button secondary" type="button" aria-expanded={showSeatMap}
               aria-controls="flight-seat-preview" onClick={() => setShowSeatMap((open) => !open)}>

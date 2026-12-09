@@ -4,7 +4,8 @@
 // Claude 를 못 쓰면 이유 없이 순위만 보여 준다. 끄려면 USE_AI = false.
 import { DISLIKES, findCandidates, seatFeatures } from './seatScoring.js'
 
-export const USE_AI = true
+// 인증된 키가 준비될 때까지 코드 추천과 좌석 자료 설명만 사용한다.
+export const USE_AI = false
 const PICKS = 3
 const AREAS = ['앞', '중간', '뒤']
 
@@ -32,13 +33,16 @@ function seatFacts(layout, id) {
 }
 
 // 순위마다 이유 한 줄. 실패하면 빈 배열 (화면은 순위만 보여 준다)
-export async function fetchReasons({ layout, top, requests, avoid = [], signal }) {
-  if (!USE_AI || !top.length) return []
+export async function fetchReasons({ layout, top, requests, avoid = [], signal, enabled = USE_AI, onStatus }) {
+  if (!enabled || !top.length) return []
   try {
     const timeout = AbortSignal.timeout(45000)
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
     const config = await fetch('/api/seat-recommendations/ai/config', { signal: requestSignal, cache: 'no-store' })
-    if (!config.ok || (await config.json()).configured !== true) return []
+    if (!config.ok || (await config.json()).configured !== true) {
+      onStatus?.('AI 추천 이유를 사용할 수 없어 좌석 자료 기준의 설명을 표시해요.')
+      return []
+    }
     const response = await fetch('/api/seat-recommendations/ai', {
       method: 'POST', signal: requestSignal,
       headers: { 'Content-Type': 'application/json' },
@@ -52,14 +56,20 @@ export async function fetchReasons({ layout, top, requests, avoid = [], signal }
       }),
     })
     const data = await response.json().catch(() => null)
-    if (!response.ok || !Array.isArray(data?.picks)) return []
+    if (!response.ok || !Array.isArray(data?.picks)) {
+      const detail = typeof data?.detail === 'string' ? data.detail : 'AI 추천 이유를 가져오지 못했어요.'
+      onStatus?.(detail + ' 좌석 자료 기준의 설명을 표시해요.')
+      return []
+    }
     const reasons = []
     for (const pick of data.picks) {
       if (!pick || !Number.isInteger(pick.index) || pick.index < 0 || pick.index >= top.length || typeof pick.reason !== 'string') continue
       reasons[pick.index] = pick.reason
     }
+    if (!reasons.filter(Boolean).length) onStatus?.('AI 추천 이유가 비어 있어 좌석 자료 기준의 설명을 표시해요.')
     return reasons
   } catch {
+    if (!signal?.aborted) onStatus?.('AI 추천 이유 응답을 받지 못해 좌석 자료 기준의 설명을 표시해요.')
     return []
   }
 }

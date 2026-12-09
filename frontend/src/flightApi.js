@@ -1,5 +1,13 @@
 const retryableStatusCodes = new Set([502, 503, 504])
 
+export function flightAvailabilityNotice(flight) {
+  if (!['incheon', 'realtime'].includes(flight?.source)) return ''
+  const missing = [!flight.aircraft_registration && '기체 등록번호', !flight.gate && '탑승구'].filter(Boolean)
+  return missing.length
+    ? `운항 정보 제공처에서 ${missing.join('와 ')} 정보를 제공하지 않았어요. 출발 전 운항 정보를 다시 확인해 주세요.`
+    : ''
+}
+
 export function flightNumberKey(number) {
   return number.toUpperCase().replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1')
 }

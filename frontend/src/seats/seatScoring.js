@@ -124,6 +124,7 @@ function seatPeople(layout, ids, requests, avoid) {
 const BLOCKS_PER_SIZE = 40   // 점수 상위 블록만 조합한다 (조건 좌석이 있는 블록은 따로 더한다)
 const BLOCKS_PER_ZONE = 15
 const MAX_COMBOS = 4000
+const MAX_SEARCH_STEPS = 10000
 
 // 조건을 지키는 조합 후보를 점수 순으로.
 // 각 후보: { seats: [승객별 좌석], example: [블록], score, details: [좌석별 내역], split }
@@ -149,48 +150,71 @@ export function findCandidates(layout, cabin, pattern, requests, location, avoid
   }
   const pieces = [...pattern].sort((a, b) => b - a)
   const results = []
-  let tried = 0
+  const seen = new Set()
   const sameGroupKey = (block) => location.sameRow ? block.row.joinKey : location.sameDeck ? block.row.deck : 0
-  function search(index, chosen) {
-    if (tried > MAX_COMBOS) return
-    if (index === pieces.length) {
-      tried++
-      const ids = chosen.flatMap((block) => block.ids)
-      const people = seatPeople(layout, ids, requests, avoid)
-      if (!people) return
-      const seats = []
-      ids.forEach((id, i) => { seats[people[i]] = id })
-      let at = 0
-      const example = chosen.map((block) => ({ ...block, people: block.ids.map(() => people[at++]) }))
-      const details = seats.map(detailOf)
-      const split = splitPenalty(chosen)
-      const score = Math.round((details.reduce((sum, d) => sum + d.score, 0) / details.length - split) * 10) / 10
-      results.push({ seats, example, score, split, details })
-      return
+  function collect(scope) {
+    if (pieces.some((piece) => !scope.get(piece).length)) return
+    let tried = 0
+    let steps = 0
+    function search(index, chosen) {
+      if (tried >= MAX_COMBOS || steps >= MAX_SEARCH_STEPS) return
+      steps++
+      if (index === pieces.length) {
+        tried++
+        const ids = chosen.flatMap((block) => block.ids)
+        const people = seatPeople(layout, ids, requests, avoid)
+        if (!people) return
+        const seats = []
+        ids.forEach((id, i) => { seats[people[i]] = id })
+        const key = seats.join(',')
+        if (seen.has(key)) return
+        seen.add(key)
+        let at = 0
+        const example = chosen.map((block) => ({ ...block, people: block.ids.map(() => people[at++]) }))
+        const details = seats.map(detailOf)
+        const split = splitPenalty(chosen)
+        const score = Math.round((details.reduce((sum, d) => sum + d.score, 0) / details.length - split) * 10) / 10
+        const zones = [...new Set(seats.map((id) => layout.seats[id][0]))].sort()
+        const area = zones.map((zone) => ['앞쪽', '중간', '뒤쪽'][zone]).filter(Boolean).join(' · ')
+        results.push({ seats, example, score, split, details, area })
+        return
+      }
+      const pool = scope.get(pieces[index])
+      for (let blockIndex = 0; blockIndex < pool.length; blockIndex++) {
+        if (tried >= MAX_COMBOS || steps >= MAX_SEARCH_STEPS) break
+        const block = pool[blockIndex]
+        if (chosen.length && sameGroupKey(block) !== sameGroupKey(chosen[0])) continue
+        if (!chosen.every((other) => compatible(block, other))) continue
+        // 같은 크기 블록이 여럿이면 순서만 다른 같은 조합을 한 번만 본다
+        if (index > 0 && pieces[index] === pieces[index - 1] && blockIndex <= pool.indexOf(chosen.at(-1))) continue
+        search(index + 1, [...chosen, block])
+      }
     }
-    for (const block of pools.get(pieces[index])) {
-      if (chosen.length && sameGroupKey(block) !== sameGroupKey(chosen[0])) continue
-      if (!chosen.every((other) => compatible(block, other))) continue
-      // 같은 크기 블록이 여럿이면 순서만 다른 같은 조합을 한 번만 본다
-      if (index > 0 && pieces[index] === pieces[index - 1] && pools.get(pieces[index]).indexOf(block) <= pools.get(pieces[index]).indexOf(chosen.at(-1))) continue
-      search(index + 1, [...chosen, block])
-    }
+    search(0, [])
   }
-  search(0, [])
+  // 전체 탐색의 앞쪽 가지가 한도를 소모해도 중간·뒤쪽 조합은 별도로 비교한다.
+  // 승객 조건은 각 탐색에 동일하게 적용하므로 앞쪽 지정석 등을 임의로 뒤로 보내지 않는다.
+  for (const zone of [0, 1, 2]) {
+    const scope = new Map([...pools].map(([piece, pool]) => [piece,
+      pool.filter((block) => block.ids.every((id) => layout.seats[id][0] === zone)),
+    ]))
+    collect(scope)
+  }
+  // 서로 다른 구역에만 조건 좌석이 있는 일행을 위해 전체 조합 탐색도 유지한다.
+  collect(pools)
   results.sort((a, b) => b.score - a.score)
   // 비슷한 후보만 나오지 않게 고른다. 1위는 점수가 가장 높은 조합.
-  // 그다음은 앞서 고른 것과 (1) 구역(앞·중간·뒤)도 좌석 글자(A·B·C…)도 다른 조합 → (2) 글자만 다른 조합
-  // → (3) 구역만 다른 조합 → (4) 열만 다른 조합 → (5) 좌석이 절반 넘게 겹치지만 않는 조합 순서로 채운다.
+  // 그다음은 다른 구역의 점수 높은 조합을 먼저 비교한다.
+  // 좌석 글자만 다르게 만들려고 더 멀리 흩어 앉는 조합을 앞세우지 않는다.
   const zonesOf = (candidate) => [...new Set(candidate.seats.map((id) => layout.seats[id]?.[0]))].sort().join()
   const lettersOf = (candidate) => [...new Set(candidate.seats.map((id) => id.replace(/^\d+/, '')))].sort().join()
   const rowsOf = (candidate) => [...new Set(candidate.example.map((block) => block.row.joinKey))].sort().join()
   const overlaps = (candidate, list) => list.some((other) => candidate.seats.filter((id) => other.seats.includes(id)).length * 2 > size)
   const differs = (key) => (candidate, list) => list.every((other) => key(other) !== key(candidate))
   const passes = [
-    (c, list) => differs(zonesOf)(c, list) && differs(lettersOf)(c, list),
-    differs(lettersOf),
     differs(zonesOf),
     differs(rowsOf),
+    differs(lettersOf),
     () => true,
   ]
   const picked = []

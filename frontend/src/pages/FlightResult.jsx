@@ -4,6 +4,7 @@ import Panel from '../components/Panel.jsx'
 import SaveTripButton from '../alerts/SaveTripButton.jsx'
 import { flightKey } from '../tripSession.js'
 import { airportGuideFor } from './airportDirectory.js'
+import { flightAvailabilityNotice } from '../flightApi.js'
 import './FlightResult.css'
 
 const sources = {
@@ -22,7 +23,7 @@ function FlightDetails({ flight, searchedNumber, departureDate, ticket, onSelect
     ['변경 출발', flight.estimated_departure !== flight.scheduled_departure ? flight.estimated_departure : null],
     ['운항 상태', flight.status],
     ['항공기 기종', flight.aircraft_type],
-    ['기체 등록번호', flight.aircraft_registration],
+    ['기체 등록번호', flight.aircraft_registration || (flight.source === 'incheon' || flight.source === 'realtime' ? '미제공' : null)],
     ['운항 정보 표기', flight.flight_number !== searchedNumber ? flight.flight_number : null],
     ['실제 운항편', flight.operating_flight],
   ].filter(([, value]) => value)
@@ -70,6 +71,8 @@ function FlightDetails({ flight, searchedNumber, departureDate, ticket, onSelect
       <div className="flight-result-footer">
         <div className="flight-result-source">
           {sources[flight.source] && <p>{sources[flight.source]}</p>}
+          {flightAvailabilityNotice(flight) && <p className="field-help">{flightAvailabilityNotice(flight)}</p>}
+          {ticket && flightAvailabilityNotice(flight) && <p className="field-help">전자 항공권은 편명·출발일·좌석 번호를 읽고, 기체번호와 탑승구는 운항 정보에서 확인해요.</p>}
           {flight.source === 'schedule' && <p>정기 스케줄이에요. 출발 당일 변경 시각과 배정된 탑승구를 확인하세요.</p>}
           {flight.source === 'saved' && <p>최신 운항 정보를 확인하지 못했어요. 변경 시각과 탑승구는 항공사에서 확인하세요.</p>}
         </div>

@@ -9,6 +9,7 @@ import {
 import { CABIN_LABELS, hasSeatRestriction, hasSeatTrait } from '../../../viewer/seatTraits.js'
 import { USE_AI, fetchReasons, recommendTop3 } from './aiRecommend.js'
 import { DISLIKES } from './seatScoring.js'
+import { describeCandidate } from './seatReason.js'
 
 const recommendationCabins = ['Y', 'V']
 const labelFor = (key) => PARTY_PREFERENCES[key][0]
@@ -54,11 +55,13 @@ export default function SeatRecommendation({ layout, common = false }) {
   useEffect(() => () => reasonController.current?.abort(), [])
   const reasonRequest = useRef(0)
   const [reasons, setReasons] = useState(null)  // null: 쓰는 중, []: 없음
+  const [reasonNote, setReasonNote] = useState('')
 
   function clearRecommendation() {
     reasonController.current?.abort()
     reasonRequest.current += 1
     setReasons([])
+    setReasonNote('')
     setNote('')
     setOutcome(null)
   }
@@ -151,7 +154,9 @@ export default function SeatRecommendation({ layout, common = false }) {
         const controller = new AbortController()
         reasonController.current = controller
         setReasons(USE_AI ? null : [])
-        fetchReasons({ layout, top: top.candidates, requests, avoid, signal: controller.signal }).then((list) => {
+        fetchReasons({ layout, top: top.candidates, requests, avoid, signal: controller.signal,
+          onStatus: (message) => { if (ticket === reasonRequest.current) setReasonNote(message) },
+        }).then((list) => {
           if (ticket === reasonRequest.current) setReasons(list)
         })
         setAlternativeIndex(null)
@@ -325,14 +330,17 @@ export default function SeatRecommendation({ layout, common = false }) {
                           <span className={'seat-rank-badge rank-' + (index + 1)}>{index + 1}위</span>
                           {candidate.seats.join(' · ')}
                         </strong>
-                        {reasons === null
-                          ? <span className="seat-rank-reason">추천 이유를 쓰는 중…</span>
-                          : reasons[index] && <span className="seat-rank-reason">{reasons[index]}</span>}
+                        {candidate.area && <span className="seat-rank-reason">{candidate.area} 구역</span>}
+                        <span className="seat-rank-reason">{reasons?.[index]
+                          ? `AI 추천 이유 · ${reasons[index]}`
+                          : `좌석 자료 기준 · ${describeCandidate(layout, candidate)}`}</span>
                       </span>
                     </label>
                   ))}
                 </fieldset>
               )}
+              {reasons === null && <p className="field-help" role="status">AI 추천 이유를 불러오는 중이에요.</p>}
+              {reasonNote && <p className="field-help" role="status">{reasonNote}</p>}
               {common && (
                 <figure className="seat-result-diagram">
                   <figcaption>추천 좌석 배치 · 숫자는 승객 순서예요</figcaption>
