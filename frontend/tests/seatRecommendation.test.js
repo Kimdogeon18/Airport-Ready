@@ -56,11 +56,11 @@ test('missing AI configuration skips the paid request and keeps local recommenda
   assert.ok(top.length > 0)
 })
 
-test('paused AI never makes a network call and each recommendation has a factual description', async (t) => {
-  assert.equal(USE_AI, false)
+test('explicitly disabled AI never makes a network call and each recommendation has a factual description', async (t) => {
+  assert.equal(USE_AI, true)
   t.mock.method(globalThis, 'fetch', async () => assert.fail('AI is paused'))
   const top = recommendTop3(options).candidates
-  assert.deepEqual(await fetchReasons({ layout, top, requests: options.requests }), [])
+  assert.deepEqual(await fetchReasons({ layout, top, requests: options.requests, enabled: false }), [])
   for (const candidate of top) {
     assert.match(describeCandidate(layout, candidate), /창가|통로|가운데/)
     assert.ok(candidate.area)

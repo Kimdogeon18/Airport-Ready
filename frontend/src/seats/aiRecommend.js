@@ -4,8 +4,8 @@
 // Claude 를 못 쓰면 이유 없이 순위만 보여 준다. 끄려면 USE_AI = false.
 import { DISLIKES, findCandidates, seatFeatures } from './seatScoring.js'
 
-// 인증된 키가 준비될 때까지 코드 추천과 좌석 자료 설명만 사용한다.
-export const USE_AI = false
+// 순위는 코드로 먼저 표시하고, AI 이유를 받지 못하면 좌석 자료 설명을 유지한다.
+export const USE_AI = true
 const PICKS = 3
 const AREAS = ['앞', '중간', '뒤']
 
