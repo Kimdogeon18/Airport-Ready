@@ -122,3 +122,5 @@
 .seat-rank-badge.rank-3 { background: #7d9ccb; }
 .seat-rank-gap { color: #5b6b7f; font-size: 13px; font-weight: 400; }
 .seat-rank-reason { color: #44546a; font-size: 13px; padding-left: 2px; }
+.seat-example-notice { padding: 12px 14px; border: 1px solid #ead49e; border-radius: 7px; background: #fff9e9; color: var(--ink); }
+.seat-example-notice strong { display: inline-block; margin-bottom: 4px; }

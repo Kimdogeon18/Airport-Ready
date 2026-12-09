@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { layoutsForFlight, seatLayoutNotice } from '../src/seats/seatLayouts.js'
+import { layoutsForFlight, seatLayoutNotice, seatLayoutPreview } from '../src/seats/seatLayouts.js'
 
 const layouts = ['koreanair', 'trinity', 'airpremia'].flatMap((name) =>
   JSON.parse(readFileSync(new URL(`../../data/${name}/${name}_seats.json`, import.meta.url))).layouts
@@ -65,4 +65,35 @@ test('unresolved registration notice does not claim successful layout confirmati
   const match = layoutsForFlight(layouts, value)
   assert.equal(match.reason, 'registration_unmapped')
   assert.match(seatLayoutNotice(match, value), /HL0000.*연결된 좌석 배치 자료가 없어요/)
+})
+
+test('a known aircraft with unconfirmed registration opens an example without claiming confirmation', () => {
+  const match = layoutsForFlight(layouts, flight('333'))
+  const example = seatLayoutPreview(match)
+  assert.ok(example)
+  assert.equal(example.layout.aircraft_type, 'A330-300')
+  assert.equal(match.basis, 'candidate')
+  assert.equal(match.layout, undefined)
+})
+
+test('verified aircraft must use the confirmed layout rather than a preview', () => {
+  const value = flight('333', { aircraft_registration: 'HL7553',
+    verified_seat_layout: { airline_code: 'KE', aircraft_type: 'A330-300', layout_version: '300-276' } })
+  const match = layoutsForFlight(layouts, value)
+  assert.equal(match.basis, 'registration')
+  assert.equal(match.layout.layout.layout_version, '300-276')
+  assert.equal(seatLayoutPreview(match), undefined)
+})
+
+test('generic family codes and missing aircraft never automatically choose an unrelated example', () => {
+  for (const code of ['777', 'A321', '', 'GLEX']) {
+    assert.equal(seatLayoutPreview(layoutsForFlight(layouts, flight(code))), undefined)
+  }
+})
+
+test('an unmapped registration only previews a layout in the known aircraft type', () => {
+  const match = layoutsForFlight(layouts, flight('333', { aircraft_registration: 'HL0000' }))
+  assert.equal(seatLayoutPreview(match)?.layout.aircraft_type, 'A330-300')
+  assert.equal(match.basis, 'candidate')
+  assert.equal(seatLayoutPreview(null), undefined)
 })

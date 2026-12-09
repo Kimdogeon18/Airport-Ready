@@ -98,6 +98,16 @@ export function layoutsForFlight(layouts, flight) {
     : flight.aircraft_registration ? 'registration_unmapped' : 'registration_missing', choices }
 }
 
+// 기종까지 확인된 경우에만 같은 기종의 첫 후보를 예시로 보여 준다.
+// 실제 배치 확정 여부(basis)는 바꾸지 않는다.
+export function seatLayoutPreview(match) {
+  if (match?.basis !== 'candidate'
+    || !['registration_missing', 'registration_unmapped'].includes(match.reason)) return undefined
+  const choices = match.choices ?? []
+  const types = new Set(choices.map((item) => item.layout.aircraft_type))
+  return choices.length && types.size === 1 ? choices[0] : undefined
+}
+
 export function seatLayoutNotice(match, flight) {
   if (match.basis === 'registration') return `기체 등록번호로 좌석 배치를 확인했어요. ${match.layout.title}`
   if (match.basis === 'saved') return `저장한 좌석 배치를 불러왔어요. ${match.layout.title}`

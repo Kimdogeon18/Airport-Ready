@@ -3,7 +3,7 @@ import Panel from '../components/Panel.jsx'
 import { fetchFlights, flightNumberKey } from '../flightApi.js'
 import PublishedSeatMap from '../seats/PublishedSeatMap.jsx'
 import SeatRecommendation from '../seats/SeatRecommendation.jsx'
-import { layoutsForFlight, loadSeatLayout, loadSeatLayouts, seatLayoutNotice } from '../seats/seatLayouts.js'
+import { layoutsForFlight, loadSeatLayout, loadSeatLayouts, seatLayoutNotice, seatLayoutPreview } from '../seats/seatLayouts.js'
 import { hasSeatTrait } from '../../../viewer/seatTraits.js'
 import './SeatGuide.css'
 
@@ -28,8 +28,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState('')
   const [showSeatMap, setShowSeatMap] = useState(false)
-  const [pickedId, setPickedId] = useState('')
-  const [previewFlight, setPreviewFlight] = useState(null)
+  const [picked, setPicked] = useState(null)
   const refreshPending = useRef(false)
   const departureAt = flight?.scheduled_departure && search?.departure_date
     ? Date.parse(`${search.departure_date}T${flight.scheduled_departure}:00+09:00`)
@@ -45,8 +44,9 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [detail, setDetail] = useState(null)
   const flightIdentity = flight && [search?.departure_date, flight.flight_number,
     flight.departure_airport, flight.arrival_airport, flight.scheduled_departure].join(':')
-  const previewChoice = previewFlight === flightIdentity ? flightLayouts?.choices?.[0] : null
-  const selected = flightLayouts?.layout || flightLayouts?.choices?.find((item) => item.id === pickedId) || previewChoice
+  const pickedId = picked?.flight === flightIdentity ? picked.id : ''
+  const selected = flightLayouts?.layout || flightLayouts?.choices?.find((item) => item.id === pickedId)
+    || seatLayoutPreview(flightLayouts)
   const selectedId = selected?.id
   useEffect(() => {
     if (!selectedId) return
@@ -133,6 +133,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   if (!flightLayouts) return <p role="status">좌석 정보를 불러오는 중이에요.</p>
 
   const { airlineCode, basis, choices = [] } = flightLayouts
+  const preview = !!selected && !flightLayouts.layout
   const layout = detail && detail.id === selectedId && !detail.error ? detail : null
   const bookingUrl = bookingLinks[airlineCode]
   const operatingFlight = flight.operating_flight?.replace(/\s+/g, '')
@@ -157,7 +158,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         </div>
         {ticket && (ticket.seat ? (
           <p><strong>항공권 좌석 {ticket.seat}</strong>{assignedPositions.length > 0 && ` · ${assignedPositions.join(' / ')}`}</p>
-        ) : <p className="field-help">항공권의 좌석 번호를 확인하지 못했어요.</p>)}
+        ) : <p className="field-help">항공권의 좌석 번호가 인식되지 않았어요. 좌석 번호 없이도 아래에서 추천받을 수 있어요.</p>)}
         {basis === 'registration' ? (
           <p className="field-help">등록번호로 확인한 좌석 배치 · {selected.title}</p>
         ) : basis === 'saved' ? (
@@ -165,31 +166,27 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         ) : basis === 'aircraft' ? (
           <p className="field-help">기종 기준 좌석 배치 · {selected.title}</p>
         ) : choices.length ? (
-          <label>추천에 사용할 DB 좌석 배치
-            <select value={selectedId || ''} onChange={(event) => setPickedId(event.target.value)}>
-              <option value="">좌석 배치 선택</option>
+          <label>{preview ? '다른 예시 배치와 비교' : '추천에 사용할 좌석 배치'}
+            <select value={selectedId || ''} onChange={(event) => setPicked({ flight: flightIdentity, id: event.target.value })}>
+              {!selectedId && <option value="">좌석 배치 선택</option>}
               {choices.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
-            <span className="field-help">{seatLayoutNotice(flightLayouts, flight)
+            {!preview && <span className="field-help">{seatLayoutNotice(flightLayouts, flight)
               || aircraftLookupMessages[flight.aircraft_lookup_status]
-              || '기종과 기체 등록번호가 제공되지 않아 배치를 확인하지 못했어요. 항공사 예약 내역과 일치하는 배치를 선택하세요.'}</span>
+              || '기종과 기체 등록번호가 제공되지 않아 배치를 확인하지 못했어요. 항공사 예약 내역과 일치하는 배치를 선택하세요.'}</span>}
           </label>
         ) : (
           <p className="field-help">{seatLayoutNotice(flightLayouts, flight)
             || aircraftLookupMessages[flight.aircraft_lookup_status]
             || '운항 정보에 기종과 기체 등록번호가 없어요. 항공사 예약 상세에서 좌석 배치를 확인하세요.'}</p>
         )}
-        {layout && choices.length > 0 && (
-          <p className="field-help" role="status"><strong>배치 미확정 · {selected.title} 미리보기</strong><br />
-            이 항공편의 실제 좌석 배치로 확정된 정보가 아니에요. 배치 선택을 바꿔 비교할 수 있고, 기체번호가 제공되면 해당 배치로 자동 연결해요.
+        {preview && (
+          <p className="field-help seat-example-notice" role="status"><strong>기종 기준 예시 · {selected.title}</strong><br />
+            실제 기체의 좌석 배치는 미확정이에요. {choices.length}개 후보 중 {pickedId ? '선택한' : '첫 번째'} 배치로 추천을 미리 보여 드려요.
+            실제 좌석 배치와 예약 가능 여부는 항공사에서 확인하세요. 기체번호가 제공되고 검증된 연결 자료가 있으면 해당 배치로 자동 전환해요.
           </p>
         )}
         <div className="actions">
-          {!layout && basis === 'candidate' && choices.length > 0 && (
-            <button className="button" type="button" onClick={() => setPreviewFlight(flightIdentity)}>
-              확정 전 좌석 추천 미리보기
-            </button>
-          )}
           {layout && (
             <button className="button secondary" type="button" aria-expanded={showSeatMap}
               aria-controls="flight-seat-preview" onClick={() => setShowSeatMap((open) => !open)}>
@@ -205,7 +202,8 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
             {refreshing ? '확인 중…' : '운항 정보 다시 확인'}
           </button>
         </div>
-        {refreshMessage && <p className="field-help seat-refresh-message" role="status">{refreshMessage}</p>}
+        {refreshMessage && (!preview || refreshMessage !== seatLayoutNotice(flightLayouts, flight))
+          && <p className="field-help seat-refresh-message" role="status">{refreshMessage}</p>}
         {layout && (
           <div className="seat-preview" id="flight-seat-preview" hidden={!showSeatMap}>
             {showSeatMap && <PublishedSeatMap key={layout.id} layout={layout} bookingUrl={bookingUrl} />}
@@ -213,7 +211,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
         )}
       </Panel>
       {layout ? (
-        <SeatRecommendation key={layout.id + ':' + (flight.aircraft_registration || '')} layout={layout} />
+        <SeatRecommendation key={layout.id + ':' + (flight.aircraft_registration || '')} layout={layout} example={preview} />
       ) : selectedId ? (
         <p role="status">{detail?.id === selectedId && detail.error ? '좌석표를 불러오지 못했어요. 페이지를 새로고침해 주세요.' : '좌석표를 불러오는 중이에요.'}</p>
       ) : (

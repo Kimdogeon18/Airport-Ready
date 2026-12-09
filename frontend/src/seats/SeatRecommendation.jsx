@@ -38,7 +38,7 @@ function commonSeatDescription(seat) {
   return hasSeatTrait(seat, 'middle') ? '가운데 좌석' : '좌석 위치 확인 필요'
 }
 
-export default function SeatRecommendation({ layout, common = false }) {
+export default function SeatRecommendation({ layout, common = false, example = false }) {
   const availableCabins = recommendationCabins.filter((cabin) => layout.rows.some((row) => row[1] === cabin))
   const [cabin, setCabin] = useState(availableCabins[0])
   const [size, setSize] = useState(1)
@@ -316,7 +316,7 @@ export default function SeatRecommendation({ layout, common = false }) {
         <section className="seat-recommendation-result" aria-label="좌석 추천 결과">
           {outcome.result ? (
             <>
-              <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : '추천 배치'}</h3>
+              <h3 aria-live="polite">{CABIN_LABELS[cabin]} {common ? '공통 추천 조건' : example ? '추천 배치 예시' : '추천 배치'}</h3>
               {outcome.kept && <AlternativeConditions requests={outcome.requests} kept={outcome.kept} />}
               {outcome.top && (
                 <fieldset className="seat-conditions">
@@ -363,7 +363,8 @@ export default function SeatRecommendation({ layout, common = false }) {
               </ul>
               <p className="field-help">{common
                 ? '후보 배치 모두에서 가능한 조합이에요. 좌석 번호와 예약 가능 여부는 항공사 좌석표에서 확인하세요.'
-                : '좌석도 기준 추천이에요. 실제 좌석 선택 가능 여부는 항공사에서 확인하세요.'}</p>
+                : example ? '기종별 예시 배치의 추천이에요. 이 항공편의 실제 좌석 번호나 예약 가능 좌석으로 확정된 결과는 아니에요.'
+                  : '좌석도 기준 추천이에요. 실제 좌석 선택 가능 여부는 항공사에서 확인하세요.'}</p>
             </>
           ) : outcome.alternatives.length ? (
             <>
@@ -393,7 +394,7 @@ export default function SeatRecommendation({ layout, common = false }) {
           )}
         </section>
       )}
-      <h3>{layout.title} 전체 좌석표</h3>
+      <h3>{layout.title} {example ? '예시 좌석표' : '전체 좌석표'}</h3>
       <SeatMap layout={layout} recommendationCabin={cabin} example={outcome?.result?.example}
         candidates={outcome?.result?.eligible ?? (!outcome && size > 1 ? preview?.eligible : undefined)} />
     </Panel>
