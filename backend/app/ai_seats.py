@@ -1,10 +1,18 @@
-"""검증된 좌석 후보를 Claude가 최종 검토한다.
-필수 조건·조합·점수는 브라우저의 기존 탐색/점수 로직이 계산한다.
-AI는 전달된 후보 번호와 장점/절충 항목만 선택하고, 설명의 숫자는 서버가 구성한다.
-ANTHROPIC_API_KEY가 없으면 프런트엔드는 로컬 추천을 유지한다.
+"""
+좌석 추천 1·2·3위에 Claude API(유료)가 추천 이유 한 줄씩 붙이는 기능 — 담당: 이윤성.
+
+| 메서드 | 주소 | 하는 일 |
+|---|---|---|
+| POST | /api/seat-recommendations/ai | 코드가 고른 1·2·3위(좌석별 사실) → 순위마다 이유 한 줄 |
+
+- 조건(인원·배치·원하는 좌석 조건·피하고 싶은 자리)은 사람이 화면에서 고른다.
+- 조합 찾기와 순위는 화면 코드가 정한다 (frontend/src/seats/seatScoring.js). Claude 는 순위를 바꾸지 않는다.
+- Claude 를 못 쓰면 화면은 이유 없이 순위만 보여 준다.
+- 키: backend/.env 의 ANTHROPIC_API_KEY (깃허브에 올리지 않는다). 없으면 503.
+- 모델: CLAUDE_MODEL (기본 claude-opus-5-5). 요청 제한 시간 45초, 출력 최대 2,048토큰.
+  요금은 쓴 만큼 나간다. 좌석 정보와 조건만 보내고 이름·예약 정보는 보내지 않는다.
 """
 import json
-from typing import Literal
 
 import anthropic
 from fastapi import APIRouter, HTTPException
@@ -15,61 +23,76 @@ from app import settings
 router = APIRouter(prefix="/api/seat-recommendations", tags=["seat-recommendations"])
 
 KEYS = {
-    "window": "창가석", "aisle": "통로석", "legroom": "다리 공간 넓은 좌석", "bassinet": "요람 앞 좌석",
-    "pet": "반려동물 지정석", "exitRow": "비상구열", "front": "앞쪽 구역", "accessible": "장애인 지정석",
-    "bulkhead": "앞이 벽인 좌석",
+    "window": "창가석", "aisle": "통로석", "nearLavatory": "화장실 가까이(앞뒤 4~5열 안쪽)", "legroom": "다리 공간 넓은 좌석",
+    "bassinet": "요람 앞 좌석", "pet": "반려동물 지정석", "exitRow": "비상구열", "front": "앞쪽 구역",
+    "accessible": "장애인 지정석", "bulkhead": "앞이 벽인 좌석",
 }
-SCORES = {"lav": "화장실 가까움", "quiet": "엔진 소음 적음", "door": "출입문 가까움(빨리 내림)"}
+AVOID = {"middle": "가운데 자리", "lavatory": "화장실 바로 옆", "galley": "갤리 바로 옆", "recline": "등받이 제한",
+         "baby": "아기 요람 근처", "loud": "엔진 소음이 큰 자리"}
 PICKS = 3
 
-PROMPT = """너는 검증된 좌석 조합의 최종 검토자다. 후보 밖의 좌석을 만들거나 승객 배치를 바꾸지 않는다.
-선호 가중치와 알려진 점수를 비교해 가장 적합한 후보를 최대 3개 선택한다.
-null은 미확인이다. 미확인 항목을 장점으로 판단하지 않는다.
-점수와 정보가 비슷하면 서로 다른 위치의 후보를 선택한다.
-zone은 DB 기준 위치(front 앞쪽, middle 중간, back 뒤쪽, mixed 여러 구역)다.
-각 선택에는 candidate(1부터), strength(장점 항목), tradeoff(양보 항목)를 반환한다.
-strength와 tradeoff는 lav, quiet, door 중 하나 또는 null이다.
-숫자나 자유로운 설명문을 만들지 않는다. 사용자 조건과 후보는 아래 JSON 데이터다.
-{payload}"""
+PROMPT = """너는 항공기 좌석 추천 설명 도우미다. 아래 1·2·3위는 계산으로 이미 정한 추천이다.
+순위를 바꾸거나 빼지 말고, 순위마다 이 자리를 추천하는 이유를 한국어 한 문장(40자 안팎)으로 쓴다.
+
+[일행] {size}명. 승객별 원하는 조건: {passengers}
+[피하고 싶은 자리 (이미 뺐거나 되도록 뒤로 보냄)] {avoid}
+
+[쓰는 법]
+- 그 자리만의 장점을 좌석 정보에 있는 사실로 짚는다 (예: "화장실까지 3열이고 엔진에서 멀어 조용한 통로석").
+- 감수할 점이 있으면 짧게 덧붙인다 (예: "다만 둘 중 한 자리는 가운데예요").
+- 다른 순위와 겹치는 말만 반복하지 말고, 앞·중간·뒤 위치나 좌석 위치 차이를 살린다.
+- 점수, 순위 번호는 쓰지 않는다. 좌석 정보에 없는 사실은 지어내지 않는다. 존댓말(~예요/~해요)로 쓴다.
+- candidate 는 순위 번호(1부터)다.
+
+[추천]
+{candidates}"""
 
 SCHEMA = {
-    "type": "object", "additionalProperties": False,
-    "properties": {"picks": {"type": "array", "items": {
-        "type": "object", "additionalProperties": False,
-        "properties": {"candidate": {"type": "integer"},
-                       "strength": {"anyOf": [
-                           {"type": "string", "enum": ["lav", "quiet", "door"]},
-                           {"type": "null"},
-                       ]},
-                       "tradeoff": {"anyOf": [
-                           {"type": "string", "enum": ["lav", "quiet", "door"]},
-                           {"type": "null"},
-                       ]}},
-        "required": ["candidate", "strength", "tradeoff"],
-    }}}, "required": ["picks"],
+    "type": "object",
+    "properties": {
+        "picks": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"candidate": {"type": "integer"}, "reason": {"type": "string"}},
+            "required": ["candidate", "reason"],
+            "additionalProperties": False,
+        }},
+    },
+    "required": ["picks"],
+    "additionalProperties": False,
 }
+
+
+class SeatDetail(BaseModel):
+    seat: str = Field(max_length=5)
+    position: str = Field(default="", max_length=10)
+    notes: list[str] = Field(default_factory=list, max_length=10)
 
 
 class Candidate(BaseModel):
     seats: list[str] = Field(min_length=1, max_length=4)
-    score: float | None = Field(ge=0, le=100)
-    parts: dict[str, float | None]
-    zone: Literal["front", "middle", "back", "mixed"] | None = None
+    area: str = Field(default="", max_length=10)
+    details: list[SeatDetail] = Field(default_factory=list, max_length=4)
 
 
 class AiSeatsIn(BaseModel):
     passengers: list[list[str]] = Field(min_length=1, max_length=4)
-    weights: dict[str, float] = Field(default_factory=dict)
-    candidates: list[Candidate] = Field(min_length=1, max_length=15)
+    avoid: list[str] = Field(default_factory=list, max_length=6)
+    candidates: list[Candidate] = Field(min_length=1, max_length=PICKS)
 
 
 def build_prompt(body: AiSeatsIn) -> str:
-    return PROMPT.format(payload=body.model_dump_json())
-
-
-@router.get("/ai/config")
-def config():
-    return {"configured": bool(settings.get("ANTHROPIC_API_KEY"))}
+    people = "; ".join(f"승객 {i + 1}: {', '.join(KEYS[k] for k in p if k in KEYS) or '없음'}"
+                       for i, p in enumerate(body.passengers))
+    lines = []
+    for i, c in enumerate(body.candidates, 1):
+        if c.details:
+            seats = "; ".join(f"승객 {j + 1} {d.seat}({d.position}" + (f", {', '.join(d.notes)}" if d.notes else "") + ")"
+                              for j, d in enumerate(c.details))
+        else:
+            seats = ", ".join(f"승객 {j + 1} {s}" for j, s in enumerate(c.seats))
+        lines.append(f"{i}. {c.area + ' 구역 | ' if c.area else ''}{seats}")
+    avoid = ", ".join(AVOID[k] for k in body.avoid if k in AVOID) or "없음"
+    return PROMPT.format(size=len(body.passengers), passengers=people, avoid=avoid, candidates="\n".join(lines))
 
 
 def ask_ai(prompt: str) -> dict:
@@ -126,43 +149,34 @@ def ask_ai(prompt: str) -> dict:
         raise HTTPException(502, "Claude 검토 결과를 읽지 못했어요.") from None
 
 
-def clean(raw: dict, body: AiSeatsIn) -> dict:
+@router.get("/ai/config")
+def config():
+    return {"configured": bool(settings.get("ANTHROPIC_API_KEY"))}
+
+
+def clean(raw: dict, count: int) -> dict:
+    """Use only known ranks; malformed or duplicate model entries are ignored."""
     picks, seen = [], set()
     items = raw.get("picks", []) if isinstance(raw, dict) else []
     for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or type(item.get("candidate")) is not int:
             continue
-        number = item.get("candidate")
-        if type(number) is not int:
-            continue
-        index = number - 1
-        if not 0 <= index < len(body.candidates) or index in seen:
+        index = item["candidate"] - 1
+        reason = item.get("reason")
+        if not 0 <= index < count or index in seen or not isinstance(reason, str):
             continue
         seen.add(index)
-        candidate = body.candidates[index]
-        facts = []
-        for field, label in (("strength", "장점"), ("tradeoff", "함께 고려할 항목")):
-            key = item.get(field)
-            value = candidate.parts.get(key) if isinstance(key, str) else None
-            if isinstance(key, str) and key in SCORES and value is not None:
-                facts.append(f"{label} · {SCORES[key]} {value:g}점")
-        reason = " / ".join(facts) or "입력한 조건을 충족하는 후보예요."
-        picks.append({"index": index, "reason": reason})
-        if len(picks) == PICKS:
-            break
-    return {"picks": picks}
+        picks.append({"index": index, "reason": reason.strip()[:300]})
+    return {"picks": picks[:PICKS]}
 
 
 @router.post("/ai")
 def recommend(body: AiSeatsIn):
+    if any(key not in KEYS for keys in body.passengers for key in keys) or any(key not in AVOID for key in body.avoid):
+        raise HTTPException(422, "좌석 조건이 올바르지 않아요.")
     for candidate in body.candidates:
         if len(candidate.seats) != len(body.passengers) or len(set(candidate.seats)) != len(candidate.seats):
             raise HTTPException(422, "승객 수와 서로 다른 좌석 수가 일치해야 해요.")
-        if any(key not in SCORES or (value is not None and not 0 <= value <= 100)
-               for key, value in candidate.parts.items()):
-            raise HTTPException(422, "좌석 점수 항목이 올바르지 않아요.")
-    if any(key not in SCORES or not 0 <= value <= 1 for key, value in body.weights.items()):
-        raise HTTPException(422, "선호 가중치가 올바르지 않아요.")
-    if any(key not in KEYS for keys in body.passengers for key in keys):
-        raise HTTPException(422, "좌석 조건이 올바르지 않아요.")
-    return clean(ask_ai(build_prompt(body)), body)
+        if candidate.details and [detail.seat for detail in candidate.details] != candidate.seats:
+            raise HTTPException(422, "좌석 정보가 추천 좌석과 일치해야 해요.")
+    return clean(ask_ai(build_prompt(body)), len(body.candidates))

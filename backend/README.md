@@ -130,17 +130,14 @@ Vite가 `/api` 요청을 백엔드로 전달한다. 항공편 조회에는 DB �
 
 백엔드 테스트는 `python -m pytest tests -q`로 실행한다.
 
-## 좌석 추천 후보 3개 (`app/ai_seats.py` + `frontend/src/seats/seatScoring.js`)
+## 좌석 추천 (`app/ai_seats.py` + `frontend/src/seats/seatScoring.js`)
 
-- 사람이 조건(인원·일행 배치·승객별 조건)과 점수 조건(화장실 가까이·엔진 소음 적게·빨리 내리기, 고른 순서가 중요도)을 고른다.
-- `seatScoring.js` 가 조건을 지키는 조합을 모두 찾아 점수를 매긴다. 순위 가중치는 1·2·3순위 = 3:2:1,
-  한 자리 점수는 가중 제곱근 평균이라 "화장실 100·소음 20"(52점)보다 "60·60"(60점)처럼 서로 양보한 중간 자리가 높다.
-- Claude API 가 상위 후보(최대 12개) 중 3개를 골라 순서를 정하고 이유(무엇을 양보했는지)를 쓴다.
-  `POST /api/seat-recommendations/ai`. AI 를 못 쓰면 점수 순 상위 3개. 조건을 다 지키는 조합이 없으면 기존 "양보할 조건" 대안.
-- 설정: `backend/.env` 에 `ANTHROPIC_API_KEY=` (Claude Console 유료 키, 깃허브에 올리지 않는다).
-  선택 `CLAUDE_MODEL=` (기본 claude-opus-5-5), `CLAUDE_EFFORT=` (low·medium·high, 기본 low: 빠르고 쌈)
-- 요금은 쓴 만큼 나간다. 좌석·점수와 조건만 보내고 이름·예약 정보는 보내지 않는다.
-- 끄기(AI 없이 점수 순): `aiRecommend.js` 의 `USE_AI = false`
+- 인원·배치·승객별 원하는 조건과 피하고 싶은 자리를 선택한다. 화장실 가까이는 승객별 조건에 포함된다.
+- 코드가 조건을 지키는 조합을 찾고 비선호 감점·레그룸 가점·일행 거리 등을 반영해 추천 순위를 정한다. 자세한 규칙은 [좌석 점수 문서 7장](../docs/seat_scoring.md)을 참고한다.
+- Claude는 이미 정해진 최대 3개 추천의 이유만 작성하며 순위를 바꾸지 않는다. `POST /api/seat-recommendations/ai`를 사용한다.
+- `GET /api/seat-recommendations/ai/config`는 비밀값 없이 설정 유무만 반환한다. 키가 없거나 호출이 실패해도 코드가 계산한 순위는 유지한다.
+- `backend/.env`의 `ANTHROPIC_API_KEY`와 선택 설정 `CLAUDE_MODEL`을 사용한다. 요청 제한 시간은 45초, 출력은 최대 2,048토큰이며 자동 재시도는 하지 않는다.
+- Claude 호출은 유료다. 자동 검사는 모의 응답을 사용하고 실제 API는 호출하지 않는다. 이름이나 예약 정보는 전송하지 않는다.
 
 ## 좌석 데이터 (`seats.traits`, `seats.restrictions`)
 

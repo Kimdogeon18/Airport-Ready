@@ -1,160 +1,204 @@
-import { passengerBlocks, partyBlocks, partyMatch } from '../../../viewer/party.js'
+// 좌석 조합 후보 찾기와 순위 (담당: 이윤성).
+// 1) 좌석마다 특징을 뽑는다: 위치, 화장실·갤리 바로 옆, 등받이 제한, 아기 요람 근처, 엔진 소음, 레그룸
+// 2) 사람이 고른 조건(화장실 가까이 포함)을 지키고 "피하고 싶은 자리"는 빼서 조합을 찾는다
+// 3) 좌석 점수 = 100 − 비선호 감점 + 레그룸 가점 (+ 동점이면 조용한 자리 조금 우선), 조합 = 평균 − 일행 거리 감점
+// 화면에는 점수를 보이지 않고 순위만 보여 준다.
+import { partyBlocks, partySeatMatches } from '../../../viewer/party.js'
+import { hasSeatTrait } from '../../../viewer/seatTraits.js'
 
-export const SCORE_PREFERENCES = {
-  lav: ['화장실 가까이', (seat) => seat[3]],
-  quiet: ['엔진 소음 적게', (seat) => seat[7]],
-  door: ['빨리 내리기 (출입문 가까이)', (seat) => seat[4]],
+// 비선호 요소: 항상 감점하고, "피하고 싶은 자리"로 고르면 아예 뺀다.
+// 감점 크기는 100점 만점 기준. 화장실 가까이를 골라도 "바로 옆"은 줄·냄새·문 소리 때문에 감점한다.
+export const DISLIKES = {
+  middle: { label: '가운데 자리', penalty: 12 },
+  lavatory: { label: '화장실 바로 옆', penalty: 15 },
+  galley: { label: '갤리(주방) 바로 옆', penalty: 10 },
+  recline: { label: '등받이 제한 (뒤가 벽)', penalty: 12 },
+  baby: { label: '아기 요람 근처', penalty: 6 },
+  loud: { label: '엔진 소음이 큰 자리', penalty: 10 },  // 엔진 소음 점수 40점 미만
 }
+const LEGROOM_BONUS = 6
+const LOUD_BELOW = 40
+const QUIET_TIEBREAK = 0.05  // 감점이 같으면 엔진 소음 점수(0~100)가 높은 자리를 조금 앞에 (최대 +5)
 
-export const ZONE_LABELS = { front: '앞쪽', middle: '중간', back: '뒤쪽', mixed: '여러 구역' }
-
-// Keep the first ranked result, then offer the best available alternatives in other zones.
-export function selectRecommendations(candidates, count = 3) {
-  const selected = candidates.slice(0, 1)
-  const zones = new Set(selected.map((candidate) => candidate.zone))
-  for (const candidate of candidates) {
-    if (selected.length >= count) break
-    if (candidate.zone && !zones.has(candidate.zone)) {
-      selected.push(candidate)
-      zones.add(candidate.zone)
-    }
+// 좌석 특징 (배치마다 한 번 계산). 시설은 [종류, 앞 열, 뒤 열, 쪽(L·C·R), 층] = "앞 열과 뒤 열 사이"에 있다.
+const featureCache = new WeakMap()
+export function seatFeatures(layout) {
+  if (featureCache.has(layout)) return featureCache.get(layout)
+  const features = new Map()
+  const rowsOnDeck = new Map()
+  for (const [number, cabin, groups, deck = 1] of layout.rows) {
+    if (!rowsOnDeck.has(deck)) rowsOnDeck.set(deck, [])
+    rowsOnDeck.get(deck).push({ number, cabin, groups })
   }
-  for (const candidate of candidates) {
-    if (selected.length >= count) break
-    if (!selected.includes(candidate)) selected.push(candidate)
+  const facilities = (layout.facilities ?? []).map(([type, after, before, side, deck = 1]) => ({ type, after, before, side, deck }))
+  const isWall = (f) => f.type === 'lavatory' || f.type === 'lavatory_accessible' || f.type === 'galley'
+  for (const [deck, rows] of rowsOnDeck) {
+    rows.sort((a, b) => a.number - b.number)
+    const babyRows = rows.filter((r) => [...r.groups.join('')].some((l) => hasSeatTrait(layout.seats[r.number + l], 'bassinet')))
+      .map((r) => r.number)
+    rows.forEach((row, index) => {
+      const next = rows[index + 1]
+      const here = facilities.filter((f) => f.deck === deck && (f.after === row.number || f.before === row.number))
+      const wallBehind = here.some((f) => isWall(f) && f.after === row.number)
+        || !next || next.cabin !== row.cabin  // 객실 맨 뒷줄
+        || [...next.groups.join('')].some((l) => hasSeatTrait(layout.seats[next.number + l], 'exit_row'))  // 비상구열 바로 앞
+      const sides = row.groups.length === 1 ? ['C'] : row.groups.length === 2 ? ['L', 'R'] : ['L', 'C', 'R']
+      row.groups.forEach((letters, group) => {
+        const side = sides[Math.min(group, sides.length - 1)]
+        for (const letter of letters) {
+          const id = row.number + letter
+          const seat = layout.seats[id]
+          if (letter === '.' || !seat) continue
+          // 화장실은 같은 쪽(통로) 줄만, 가운데(C) 화장실은 좁은 기체(2묶음)면 양쪽 다 영향
+          const lavatory = here.some((f) => f.type.startsWith('lavatory')
+            && (f.side === side || (f.side === 'C' && (side === 'C' || sides.length === 2))))
+          features.set(id, {
+            position: hasSeatTrait(seat, 'window') ? '창가' : hasSeatTrait(seat, 'aisle') ? '통로' : '가운데',
+            middle: hasSeatTrait(seat, 'middle'),
+            lavatory,
+            galley: here.some((f) => f.type === 'galley'),
+            recline: wallBehind,
+            baby: !hasSeatTrait(seat, 'bassinet') && babyRows.some((r) => Math.abs(r - row.number) <= 1),
+            loud: seat[7] != null && seat[7] < LOUD_BELOW,
+            legroom: hasSeatTrait(seat, 'extra_legroom'),
+          })
+        }
+      })
+    })
   }
-  return selected
+  featureCache.set(layout, features)
+  return features
 }
 
-export function scoreWeights(order) {
-  const selected = [...new Set(order)].filter((key) => Object.hasOwn(SCORE_PREFERENCES, key))
-  const keys = selected.length ? selected : Object.keys(SCORE_PREFERENCES)
-  const total = selected.length ? keys.length * (keys.length + 1) / 2 : keys.length
-  return Object.fromEntries(keys.map((key, index) => [key, (selected.length ? keys.length - index : 1) / total]))
-}
-
-// Missing values stay unknown. Normalize weights over observed values only.
-export function seatScore(seat, weights) {
-  let root = 0
-  let knownWeight = 0
-  for (const [key, weight] of Object.entries(weights)) {
-    const value = SCORE_PREFERENCES[key][1](seat)
-    if (!Number.isFinite(value)) continue
-    root += weight * Math.sqrt(Math.max(0, Math.min(100, value)))
-    knownWeight += weight
+// 한 자리의 점수와 내역. ignore: 감점하지 않을 비선호 (예: 요람을 원하는 일행이면 아기 근처 감점 안 함)
+export function seatDetail(layout, id, ignore = new Set()) {
+  const seat = layout.seats[id]
+  const feature = seatFeatures(layout).get(id) ?? {}
+  const minus = Object.entries(DISLIKES).filter(([key]) => feature[key] && !ignore.has(key))
+  const plus = feature.legroom ? LEGROOM_BONUS : 0
+  const score = 100 - minus.reduce((sum, [, d]) => sum + d.penalty, 0) + plus + QUIET_TIEBREAK * (seat[7] ?? 50)
+  return {
+    seat: id, position: feature.position ?? '', score: Math.round(score * 10) / 10,
+    minus: minus.map(([, d]) => `${d.label} -${d.penalty}`), plus: plus ? [`레그룸 +${plus}`] : [],
   }
-  return knownWeight ? (root / knownWeight) ** 2 : null
 }
 
+// 지정석(반려동물 1·장애인 2·비상구 조건 8)은 그 조건을 고른 승객만, 제한 좌석(4)은 아무도 안 된다 — party.js 와 같은 규칙
+export function allowedBits(keys) {
+  return (keys.includes('pet') ? 1 : 0) | (keys.includes('accessible') ? 2 : 0) | (keys.includes('exitRow') ? 8 : 0)
+}
+
+function fits(layout, id, keys, avoid) {
+  const seat = layout.seats[id]
+  if (!seat || seat[2] == null || (seat[2] & ~allowedBits(keys)) || !keys.every((key) => partySeatMatches(seat, key))) return false
+  const feature = seatFeatures(layout).get(id) ?? {}
+  // 요람을 원한 승객은 "아기 근처 피하기"와 상관없이 요람 자리에 앉을 수 있다
+  return [...avoid].every((key) => !feature[key] || (key === 'baby' && keys.includes('bassinet')))
+}
+
+// 같은 열·같은 통로 묶음의 블록끼리는 사이에 빈자리가 있어야 "따로 앉는" 것이다 — party.js partyMatch 와 같은 규칙
 function compatible(a, b) {
-  return a.row.joinKey !== b.row.joinKey || a.group !== b.group
-    || a.end + 1 < b.start || b.end + 1 < a.start
+  return a.row.joinKey !== b.row.joinKey || a.group !== b.group || a.end + 1 < b.start || b.end + 1 < a.start
 }
 
-function compareCandidates(a, b) {
-  return (b.score ?? -1) - (a.score ?? -1) || b.coverage - a.coverage
-    || a.seats.join(',').localeCompare(b.seats.join(','))
+// 일행이 따로 앉으면 가장 먼 두 묶음 사이 열 수만큼 감점 (1열 차이는 괜찮고, 그 뒤로 1열마다 2점, 최대 10점)
+function splitPenalty(blocks) {
+  const rows = blocks.map((block) => Number(block.row.joinKey.split(':')[1]))
+  return Math.min(10, Math.max(0, Math.max(...rows) - Math.min(...rows) - 1) * 2)
 }
 
-function makeCandidate(layout, example, weights, size) {
-  const seats = Array(size)
-  for (const block of example) block.ids.forEach((id, i) => { seats[block.people[i]] = id })
-  const values = seats.map((id) => seatScore(layout.seats[id], weights)).filter(Number.isFinite)
-  const score = values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10 : null
-  const parts = Object.fromEntries(Object.entries(SCORE_PREFERENCES).map(([key, [, read]]) => {
-    const observations = seats.map((id) => read(layout.seats[id]))
-    return [key, observations.every(Number.isFinite)
-      ? Math.round(observations.reduce((sum, value) => sum + value, 0) / size) : null]
-  }))
-  const coverage = Math.round(seats.reduce((sum, id) => sum + Object.entries(weights).reduce(
-    (weight, [key, value]) => weight + (Number.isFinite(SCORE_PREFERENCES[key][1](layout.seats[id])) ? value : 0), 0), 0) / size * 100)
-  const zones = new Set(seats.map((id) => layout.seats[id][0]))
-  const zone = zones.size === 1 ? ['front', 'middle', 'back'][[...zones][0]] : 'mixed'
-  return { seats, example, score, parts, coverage, zone }
-}
-
-// Keep a feasible solution from the original solver before the bounded ranking search.
-// No blocks are removed. The visit budget affects optimality, never existence.
-export function rankCandidates(layout, cabin, pattern, requests, location, weights, limit = 12, maxVisits = 30000) {
-  const size = requests.length
-  const all = partyBlocks(layout, cabin, size, true)
-  const pools = passengerBlocks(layout, all, pattern, requests)
-  const seed = pools && partyMatch(pools, pattern, { ...location, exampleOnly: true })
-  if (!seed) return { candidates: [], complete: true }
-  const ranked = pools.map((pool) => pool.map((block) => ({
-    ...block, estimate: block.ids.reduce((sum, id) => sum + (seatScore(layout.seats[id], weights) ?? 0), 0),
-  })).sort((a, b) => b.estimate - a.estimate))
-  const pieces = [...pattern].sort((a, b) => b - a)
-  const capacity = limit * 5
-  const scoredSeats = Object.values(layout.seats).every((seat) => seatScore(seat, weights) !== null)
-  const candidates = [makeCandidate(layout, seed.example, weights, size)]
-  const byZone = new Map()
-  // Reserve valid alternatives before the global score search can prune lower-scoring zones.
-  for (const [number, zone] of ['front', 'middle', 'back'].entries()) {
-    const zonePools = ranked.map((pool) => pool.filter((block) => block.ids.every((id) => layout.seats[id][0] === number)))
-    const match = partyMatch(zonePools, pattern, { ...location, exampleOnly: true })
-    if (match) byZone.set(zone, makeCandidate(layout, match.example, weights, size))
-  }
-  let visits = 0
-  let complete = true
-  const seen = new Set([candidates[0].seats.join(',')])
-  function search(index, chosen, used, previousIndex) {
-    if (++visits > maxVisits) { complete = false; return }
-    if (scoredSeats && candidates.length === capacity) {
-      const upper = (chosen.reduce((sum, block) => sum + block.estimate, 0)
-        + pieces.slice(index).reduce((sum, piece) => sum + (ranked[piece][0]?.estimate ?? 0), 0)) / size
-      if (upper < candidates.at(-1).score - 0.05) return
+// 블록들에 승객을 앉히는 방법 하나 (조건을 다 지키게). 최대 4명이라 순열을 그대로 본다.
+function seatPeople(layout, ids, requests, avoid) {
+  const permute = (rest, chosen) => {
+    if (!rest.length) return chosen
+    for (const person of rest) {
+      if (!fits(layout, ids[chosen.length], requests[person], avoid)) continue
+      const found = permute(rest.filter((p) => p !== person), [...chosen, person])
+      if (found) return found
     }
+    return null
+  }
+  return permute(requests.map((_, i) => i), [])
+}
+
+const BLOCKS_PER_SIZE = 40   // 점수 상위 블록만 조합한다 (조건 좌석이 있는 블록은 따로 더한다)
+const BLOCKS_PER_ZONE = 15
+const MAX_COMBOS = 4000
+
+// 조건을 지키는 조합 후보를 점수 순으로.
+// 각 후보: { seats: [승객별 좌석], example: [블록], score, details: [좌석별 내역], split }
+export function findCandidates(layout, cabin, pattern, requests, location, avoid = new Set(), limit = 12) {
+  const size = requests.length
+  const ignore = new Set(requests.some((keys) => keys.includes('bassinet')) ? ['baby'] : [])
+  const detail = new Map()
+  const detailOf = (id) => {
+    if (!detail.has(id)) detail.set(id, seatDetail(layout, id, ignore))
+    return detail.get(id)
+  }
+  const all = partyBlocks(layout, cabin, size, true)
+  const blockScore = (block) => block.ids.reduce((sum, id) => sum + detailOf(id).score, 0) / block.ids.length
+  const wanted = requests.filter((keys) => keys.length)
+  const pools = new Map()
+  for (const piece of new Set(pattern)) {
+    const usable = all[piece].filter((block) => block.ids.every((id) => requests.some((keys) => fits(layout, id, keys, avoid))))
+    const ranked = [...usable].sort((a, b) => blockScore(b) - blockScore(a))
+    const special = ranked.filter((block) => block.ids.some((id) => wanted.some((keys) => fits(layout, id, keys, avoid))))
+    // 구역(앞·중간·뒤)마다 상위 블록도 넣어서, 점수가 비슷하면 뒤쪽 자리도 후보가 되게 한다
+    const byZone = [0, 1, 2].flatMap((zone) => ranked.filter((block) => layout.seats[block.ids[0]]?.[0] === zone).slice(0, BLOCKS_PER_ZONE))
+    pools.set(piece, [...new Set([...ranked.slice(0, BLOCKS_PER_SIZE), ...special.slice(0, BLOCKS_PER_SIZE), ...byZone])])
+  }
+  const pieces = [...pattern].sort((a, b) => b - a)
+  const results = []
+  let tried = 0
+  const sameGroupKey = (block) => location.sameRow ? block.row.joinKey : location.sameDeck ? block.row.deck : 0
+  function search(index, chosen) {
+    if (tried > MAX_COMBOS) return
     if (index === pieces.length) {
-      const candidate = makeCandidate(layout, chosen, weights, size)
-      if (candidate.zone && (!byZone.has(candidate.zone)
-        || compareCandidates(candidate, byZone.get(candidate.zone)) < 0)) byZone.set(candidate.zone, candidate)
-      const key = candidate.seats.join(',')
-      if (!seen.has(key)) {
-        seen.add(key)
-        candidates.push(candidate)
-        candidates.sort(compareCandidates)
-        if (candidates.length > capacity) candidates.pop()
-      }
+      tried++
+      const ids = chosen.flatMap((block) => block.ids)
+      const people = seatPeople(layout, ids, requests, avoid)
+      if (!people) return
+      const seats = []
+      ids.forEach((id, i) => { seats[people[i]] = id })
+      let at = 0
+      const example = chosen.map((block) => ({ ...block, people: block.ids.map(() => people[at++]) }))
+      const details = seats.map(detailOf)
+      const split = splitPenalty(chosen)
+      const score = Math.round((details.reduce((sum, d) => sum + d.score, 0) / details.length - split) * 10) / 10
+      results.push({ seats, example, score, split, details })
       return
     }
-    const pool = ranked[pieces[index]]
-    const start = index && pieces[index] === pieces[index - 1] ? previousIndex + 1 : 0
-    for (let i = start; i < pool.length; i++) {
-      if (!complete) break
-      const block = pool[i]
-      if (block.mask & used) continue
-      if (chosen.length && (location.sameRow ? block.row.joinKey !== chosen[0].row.joinKey
-        : location.sameDeck && block.row.deck !== chosen[0].row.deck)) continue
+    for (const block of pools.get(pieces[index])) {
+      if (chosen.length && sameGroupKey(block) !== sameGroupKey(chosen[0])) continue
       if (!chosen.every((other) => compatible(block, other))) continue
-      search(index + 1, [...chosen, block], used | block.mask, i)
+      // 같은 크기 블록이 여럿이면 순서만 다른 같은 조합을 한 번만 본다
+      if (index > 0 && pieces[index] === pieces[index - 1] && pools.get(pieces[index]).indexOf(block) <= pools.get(pieces[index]).indexOf(chosen.at(-1))) continue
+      search(index + 1, [...chosen, block])
     }
   }
-  search(0, [], 0, -1)
-  candidates.sort(compareCandidates)
-  const diverse = []
-  for (const candidate of candidates) {
-    if (!diverse.some((other) => candidate.seats.filter((id) => other.seats.includes(id)).length * 2 > size)) diverse.push(candidate)
-    if (diverse.length === limit) break
-  }
-  // Designated-seat requirements may legitimately make every alternative overlap.
-  for (const candidate of candidates) {
-    if (diverse.length === limit) break
-    if (!diverse.includes(candidate)) diverse.push(candidate)
-  }
-  for (const candidate of byZone.values()) {
-    if (diverse.some((item) => item.seats.join(',') === candidate.seats.join(','))) continue
-    if (diverse.length === limit) {
-      const replace = diverse.findLastIndex((item, index) => index > 0
-        && diverse.filter((other) => other.zone === item.zone).length > 1)
-      if (replace < 0) continue
-      diverse.splice(replace, 1)
+  search(0, [])
+  results.sort((a, b) => b.score - a.score)
+  // 비슷한 후보만 나오지 않게 고른다. 1위는 점수가 가장 높은 조합.
+  // 그다음은 앞서 고른 것과 (1) 구역(앞·중간·뒤)도 좌석 글자(A·B·C…)도 다른 조합 → (2) 글자만 다른 조합
+  // → (3) 구역만 다른 조합 → (4) 열만 다른 조합 → (5) 좌석이 절반 넘게 겹치지만 않는 조합 순서로 채운다.
+  const zonesOf = (candidate) => [...new Set(candidate.seats.map((id) => layout.seats[id]?.[0]))].sort().join()
+  const lettersOf = (candidate) => [...new Set(candidate.seats.map((id) => id.replace(/^\d+/, '')))].sort().join()
+  const rowsOf = (candidate) => [...new Set(candidate.example.map((block) => block.row.joinKey))].sort().join()
+  const overlaps = (candidate, list) => list.some((other) => candidate.seats.filter((id) => other.seats.includes(id)).length * 2 > size)
+  const differs = (key) => (candidate, list) => list.every((other) => key(other) !== key(candidate))
+  const passes = [
+    (c, list) => differs(zonesOf)(c, list) && differs(lettersOf)(c, list),
+    differs(lettersOf),
+    differs(zonesOf),
+    differs(rowsOf),
+    () => true,
+  ]
+  const picked = []
+  for (const pass of passes) {
+    for (const candidate of results) {
+      if (picked.length >= limit) break
+      if (!picked.includes(candidate) && !overlaps(candidate, picked) && pass(candidate, picked)) picked.push(candidate)
     }
-    diverse.push(candidate)
   }
-  return { candidates: diverse.sort(compareCandidates), complete }
-}
-
-export function findCandidates(...args) {
-  return rankCandidates(...args).candidates
+  return picked  // 다시 점수순으로 섞지 않는다: 같은 열 후보는 뒤에 남겨 둔다
 }

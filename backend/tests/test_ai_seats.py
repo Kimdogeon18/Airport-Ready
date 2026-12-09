@@ -7,9 +7,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app import ai_seats
 
-CANDIDATE = {"seats": ["29A", "29B"], "score": 72, "parts": {"lav": 80, "quiet": 72, "door": None}}
-BODY = {"passengers": [["window"], []], "weights": {"lav": 0.6, "quiet": 0.4},
-        "candidates": [CANDIDATE, {**CANDIDATE, "seats": ["43A", "43B"], "score": 61.5}]}
+CANDIDATE = {"seats": ["29A", "29B"], "area": "앞", "details": [
+    {"seat": "29A", "position": "창가", "notes": ["화장실까지 2.5열"]},
+    {"seat": "29B", "position": "가운데", "notes": []}]}
+BODY = {"passengers": [["window"], []], "avoid": ["loud"],
+        "candidates": [CANDIDATE, {"seats": ["43A", "43B"], "area": "뒤"}]}
 
 
 def client():
@@ -24,39 +26,36 @@ def test_no_key_is_503_and_config_contains_no_secret(monkeypatch):
     assert client().post("/api/seat-recommendations/ai", json=BODY).status_code == 503
 
 
-def test_review_uses_only_given_candidates_and_server_facts(monkeypatch):
+def test_reasons_do_not_change_code_rank_and_prompt_has_facts(monkeypatch):
     sent = []
     monkeypatch.setattr(ai_seats, "ask_ai", lambda prompt: sent.append(prompt) or {"picks": [
-        {"candidate": 2, "strength": "quiet", "tradeoff": "door", "reason": "made up 999"},
-        {"candidate": 2}, {"candidate": 9}, {"candidate": True}, {"candidate": 1.5},
-        {"candidate": 1, "strength": ["bad"]}]})
-    result = client().post("/api/seat-recommendations/ai", json=BODY).json()
-    assert [pick["index"] for pick in result["picks"]] == [1, 0]
-    assert "72" in result["picks"][0]["reason"]
-    assert "999" not in str(result) and "door" not in result["picks"][0]["reason"]
-    assert '"door":null' in sent[0] and "43B" in sent[0]
+        {"candidate": 2, "reason": "뒤쪽 창가석이에요"}, {"candidate": 2, "reason": "중복"},
+        {"candidate": 9, "reason": "범위 밖"}, {"candidate": True, "reason": "잘못된 순위"},
+        {"candidate": 1, "reason": "화장실까지 2.5열인 창가석이에요"}]})
+    result = client().post("/api/seat-recommendations/ai", json=BODY)
+    assert result.status_code == 200
+    assert result.json()["picks"] == [
+        {"index": 1, "reason": "뒤쪽 창가석이에요"},
+        {"index": 0, "reason": "화장실까지 2.5열인 창가석이에요"}]
+    assert "29A(창가, 화장실까지 2.5열)" in sent[0]
+    assert "엔진 소음이 큰 자리" in sent[0] and "순위를 바꾸거나 빼지 말고" in sent[0]
 
 
 @pytest.mark.parametrize("raw", [None, [], {"picks": None}, {"picks": [None, {"candidate": "2"}]}])
 def test_bad_ai_output_is_empty(raw):
-    assert ai_seats.clean(raw, ai_seats.AiSeatsIn(**BODY)) == {"picks": []}
+    assert ai_seats.clean(raw, 2) == {"picks": []}
 
 
 @pytest.mark.parametrize("changes", [
-    {"passengers": [["unknown"], []]},
-    {"weights": {"quiet": float("inf")}},
+    {"passengers": [["unknown"], []]}, {"avoid": ["unknown"]},
     {"candidates": [{**CANDIDATE, "seats": ["29A", "29A"]}]},
-    {"candidates": [{**CANDIDATE, "parts": {"lav": -1}}]},
-    {"candidates": [CANDIDATE] * 16},
+    {"candidates": [{**CANDIDATE, "seats": ["29A"]}]},
+    {"candidates": [{**CANDIDATE, "details": [{"seat": "99Z"}]}]},
+    {"candidates": [CANDIDATE] * 4},
 ])
 def test_invalid_inputs_are_rejected_before_calling_ai(monkeypatch, changes):
     monkeypatch.setattr(ai_seats, "ask_ai", lambda _: pytest.fail("provider must not be called"))
-    # JSON cannot encode Infinity. Validate that case directly through the route.
-    if changes.get("weights", {}).get("quiet") == float("inf"):
-        with pytest.raises(Exception):
-            ai_seats.recommend(ai_seats.AiSeatsIn(**{**BODY, **changes}))
-    else:
-        assert client().post("/api/seat-recommendations/ai", json={**BODY, **changes}).status_code == 422
+    assert client().post("/api/seat-recommendations/ai", json={**BODY, **changes}).status_code == 422
 
 
 def stub_provider(monkeypatch, create):
@@ -74,39 +73,6 @@ def test_claude_request_and_response_without_real_network(monkeypatch):
     assert ai_seats.ask_ai("test") == {"picks": []}
     assert captured["output_config"]["format"]["schema"] == ai_seats.SCHEMA
     assert captured["model"] == "claude-opus-5-5"
-
-
-def test_nullable_enum_uses_claude_compatible_anyof(monkeypatch):
-    def check_schema(schema):
-        if isinstance(schema, dict):
-            if "enum" in schema:
-                # Claude validates each enum against a single declared type.
-                assert schema.get("type") == "string"
-                assert all(isinstance(value, str) for value in schema["enum"])
-            for value in schema.values():
-                check_schema(value)
-        elif isinstance(schema, list):
-            for value in schema:
-                check_schema(value)
-
-    def create(**kwargs):
-        schema = kwargs["output_config"]["format"]["schema"]
-        check_schema(schema)
-        properties = schema["properties"]["picks"]["items"]["properties"]
-        for field in ("strength", "tradeoff"):
-            assert properties[field]["anyOf"] == [
-                {"type": "string", "enum": ["lav", "quiet", "door"]},
-                {"type": "null"},
-            ]
-        return SimpleNamespace(stop_reason="end_turn", content=[
-            SimpleNamespace(type="text", text='{"picks":[{"candidate":1,"strength":"lav","tradeoff":null}]}'),
-        ])
-
-    stub_provider(monkeypatch, create)
-    result = client().post("/api/seat-recommendations/ai", json=BODY)
-    assert result.status_code == 200
-    assert result.json()["picks"][0]["index"] == 0
-    assert "화장실 가까움 80점" in result.json()["picks"][0]["reason"]
 
 
 @pytest.mark.parametrize("error_class, status, expected", [
