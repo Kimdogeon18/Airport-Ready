@@ -44,7 +44,7 @@ export default function SeatGuide({ flight, search, onFlightUpdate }) {
   const [detail, setDetail] = useState(null)
   const flightIdentity = flight && [search?.departure_date, flight.flight_number,
     flight.departure_airport, flight.arrival_airport, flight.scheduled_departure].join(':')
-  const pickedId = picked?.flight === flightIdentity ? picked.id : ''
+  const pickedId = picked && picked.flight === flightIdentity ? picked.id : ''
   const selected = flightLayouts?.layout || flightLayouts?.choices?.find((item) => item.id === pickedId)
     || seatLayoutPreview(flightLayouts)
   const selectedId = selected?.id
